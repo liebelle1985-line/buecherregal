@@ -147,14 +147,14 @@ function render(){
     const li=document.createElement('li'), btn=document.createElement('button'), t=document.createElement('b'), m=document.createElement('small');
     btn.type='button'; t.textContent=b.title;
     m.textContent=(kind==='exam'?[b.topic,b.klasse&&'Klasse '+b.klasse,b.year,b.grade&&'Note '+b.grade,(b.photos||[]).length+' S.']:[b.author,b.place,b.status,b.lent&&'verliehen an '+b.lent]).filter(Boolean).join(' · ');
-    box.append(t,m); btn.append(pic,box); btn.onclick=()=>open(id); li.append(btn); return li;
+    box.append(t,m); btn.append(pic,box); btn.onclick=()=>openForm(id); li.append(btn); return li;
   }));
   $('empty').hidden=!ready||rows.length>0;
   $('empty').textContent=books.size?'Kein Treffer.':kind==='exam'?'Noch keine Arbeiten. Tippe unten auf „+ Arbeit“.':'Noch keine Bücher. Tippe unten auf „+ Buch“.';
   if(ready) $('info').textContent=books.size+(kind==='exam'?(books.size===1?' Arbeit':' Arbeiten'):(books.size===1?' Buch':' Bücher'))+(rows.length!==books.size?' · '+rows.length+' angezeigt':'');
 }
 
-function open(id,values){
+function openForm(id,values){
   editing=id; armed=false;
   const b=values||books.get(id)||{status:'Ungelesen'};
   FIELDS.forEach(k=>$(k).value=b[k]||'');
@@ -164,7 +164,7 @@ function open(id,values){
   $('del').hidden=!id; $('del').textContent='Löschen'; $('msg').textContent='';
   $('dlg').showModal();
 }
-$('add').onclick=()=>open(null);
+$('add').onclick=()=>openForm(null);
 $('cancel').onclick=()=>$('dlg').close();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
 
@@ -373,7 +373,7 @@ function setReceiving(on){
 async function takePhoto(blob){
   const open_=$('dlg').open;
   if(open_&&kind==='book'&&cover){await put(editing||newId(),{...record(),title:$('title').value.trim()||'Neues Buch'}); $('dlg').close()}
-  if(!$('dlg').open) open(null);
+  if(!$('dlg').open) openForm(null);
   if(kind==='exam'){await addPhoto(blob); showPages()}
   else{setCover(await thumb(blob))}
   if(!$('title').value.trim()) $('title').value=(kind==='exam'?'Arbeit vom ':'Buch vom ')+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
