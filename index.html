@@ -56,7 +56,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <form id="form">
 <strong id="head">Neues Buch</strong>
 <img class="b" id="preview" alt="Cover" hidden>
-<div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
+<div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="cropBtn" type="button" style="min-width:max-content" hidden>Zuschneiden</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
 <input id="coverFile" type="file" accept="image/*" capture="environment" hidden>
 <div class="b" id="coverMsg" role="status"></div>
 <div class="e" id="pages"></div>
@@ -67,8 +67,10 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label class="b">ISBN<input id="isbn" inputmode="numeric"></label>
 <div class="row b"><button id="scan" type="button">Barcode scannen</button></div>
 <div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div>
-<label class="b">Genre<input id="genre" list="genres" autocomplete="off"><datalist id="genres"></datalist></label>
-<label class="b">Standort<input id="place" list="places" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"><datalist id="places"></datalist></label>
+<label class="b">Genre<select id="genre"></select></label>
+<label class="b" id="newGenreRow" hidden>Neues Genre<input id="newGenre" autocomplete="off" placeholder="z. B. Krimi"></label>
+<label class="b">Standort<select id="place"></select></label>
+<label class="b" id="newPlaceRow" hidden>Neuer Standort<input id="newPlace" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"></label>
 <label class="b">Status<select id="status"></select></label>
 <label class="b" id="newStatusRow" hidden>Neuer Status<input id="newStatus" placeholder="z. B. Wunschliste"></label>
 <label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
@@ -87,12 +89,20 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="cropDlg">
+<style>#cropBox{position:relative;width:fit-content;margin:14px auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cropBox canvas{display:block;max-width:100%;max-height:58vh}#cropSel{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px #000a;cursor:move}#cropSel i{position:absolute;width:44px;height:44px;margin:-22px}#cropSel i::after{content:'';position:absolute;inset:12px;background:#fff;border:2px solid var(--acc);border-radius:50%}</style>
+<strong>Cover zuschneiden</strong>
+<div id="cropBox"><canvas id="cropPic"></canvas><div id="cropSel"><i data-c="00" style="left:0;top:0"></i><i data-c="10" style="left:100%;top:0"></i><i data-c="01" style="left:0;top:100%"></i><i data-c="11" style="left:100%;top:100%"></i></div></div>
+<div>Zieh die Ecken an den Rand des Buches.</div>
+<div class="row"><button id="cropNo" type="button">Nicht zuschneiden</button><button id="cropOk" class="pri" type="button">Zuschneiden</button></div>
+</dialog>
 <dialog id="scanDlg">
-<style>#scanBox{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}#scanVid{display:block;width:100%;height:min(38vh,320px);object-fit:cover}#scanBox::after{content:'';position:absolute;inset:28% 12%;border:3px solid #fff;border-radius:10px;opacity:.8}#scanBox.hit::after{border-color:#3ddc84;opacity:1}#scanMsg{margin:8px 0;min-height:1.45em}#scanList{list-style:none;margin:8px 0 0;padding:0}#scanList li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#scanList span{flex:1;min-width:0;overflow-wrap:anywhere}#scanList small{display:block;color:var(--mut)}</style>
+<style>#scanBox{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}#scanVid{display:block;width:100%;height:min(38vh,320px);object-fit:cover}#scanBox::after{content:'';position:absolute;inset:28% 12%;border:3px solid #fff;border-radius:10px;opacity:.8}#scanBox.hit::after{border-color:#3ddc84;opacity:1}#scanMsg{margin:8px 0;min-height:1.45em}#scanList{list-style:none;margin:8px 0 0;padding:0}#scanList li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#scanList img{width:36px;height:52px;object-fit:cover;border-radius:4px;flex:none}#scanList span{flex:1;min-width:0;overflow-wrap:anywhere}#scanList small{display:block;color:var(--mut)}</style>
 <strong id="scanHead"></strong>
 <div id="scanBox"><video id="scanVid" muted playsinline></video></div>
 <div id="scanMsg" role="status"></div>
-<label id="scanPlaceRow">Standort für alle (freiwillig)<input id="scanPlace" list="places" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"></label>
+<label id="scanPlaceRow">Standort für alle (freiwillig)<select id="scanPlace"></select></label>
+<label id="newScanPlaceRow" hidden>Neuer Standort<input id="newScanPlace" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"></label>
 <div class="row"><button id="torch" type="button" aria-pressed="false" hidden>Licht</button><button id="scanPhoto" type="button">Foto statt Kamera</button><button id="scanEnd" class="pri" type="button">Fertig</button></div>
 <input id="photo" type="file" accept="image/*" capture="environment" hidden>
 <ul id="scanList"></ul>
@@ -106,7 +116,7 @@ const F=['title','author','isbn','genre','place','status','lent','note','content
 const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Cover'];
 const FIELDS=[...F,'topic','klasse','year','date','grade'];
 let kind='book', pages=[], vi=0;
-let cover='', books=new Map(), editing=null, armed=false, ready=false;
+let cover='', coverAuto=false, coverFull=null, books=new Map(), editing=null, armed=false, ready=false;
 
 let all=new Map(), idb=null;
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -131,9 +141,9 @@ const remove=async id=>{
   for(const p of old.photos||[]) await req(imgs('readwrite').delete(p));
 };
 
-const isPic=v=>typeof v==='string'&&v.startsWith('data:image/jpeg;base64,');
+const isPic=v=>typeof v==='string'&&(v.startsWith('data:image/jpeg;base64,')||/^https:\/\/covers\.openlibrary\.org\/b\/isbn\/[\dX]+-M\.jpg$/.test(v));
 function setCover(v){
-  cover=isPic(v)?v:'';
+  cover=isPic(v)?v:''; coverAuto=false; coverFull=null; $('cropBtn').hidden=!cover.startsWith('data:');
   $('preview').hidden=$('nocover').hidden=!cover;
   if(cover) $('preview').src=cover; else $('preview').removeAttribute('src');
   $('shoot').textContent=cover?'Neues Foto':'Cover fotografieren';
@@ -151,7 +161,47 @@ $('coverFile').onchange=async()=>{
   const file=$('coverFile').files[0]; $('coverFile').value=''; if(!file) return;
   
   try{setCover(await thumb(file))}catch{$('coverMsg').textContent='Das Foto konnte nicht gelesen werden.';return}
-  $('coverMsg').textContent='Bild übernommen.';
+  coverFull=file; $('coverMsg').textContent='Bild übernommen.'; openCrop();
+};
+/* Zuschneiden: Auswahl in Bildanteilen [links, oben, rechts, unten] */
+let crop=[0,0,1,1], cropDrag=null;
+function showCrop(){const [l,t,r,b]=crop.map(v=>v*100+'%'), s=$('cropSel').style;s.left=l;s.top=t;s.width=`calc(${r} - ${l})`;s.height=`calc(${b} - ${t})`}
+async function openCrop(){
+  const session=formSession;
+  try{
+    const src=coverFull||await (await fetch(cover)).blob(), img=await createImageBitmap(src,{imageOrientation:'from-image'});
+    if(session!==formSession||!$('dlg').open) return;
+    const k=Math.min(1,1400/Math.max(img.width,img.height)), c=$('cropPic');
+    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  }catch{$('coverMsg').textContent='Das Bild konnte nicht zum Zuschneiden geöffnet werden.';return}
+  crop=[.06,.06,.94,.94]; showCrop(); $('cropDlg').showModal();
+}
+$('cropBtn').onclick=openCrop;
+$('cropNo').onclick=()=>$('cropDlg').close();
+$('cropSel').onpointerdown=e=>{
+  e.preventDefault(); $('cropSel').setPointerCapture(e.pointerId);
+  cropDrag={id:e.pointerId,x:e.clientX,y:e.clientY,c:e.target.dataset.c,from:[...crop]};
+};
+$('cropSel').onpointermove=e=>{
+  if(cropDrag?.id!==e.pointerId) return;
+  const box=$('cropPic').getBoundingClientRect(), f=cropDrag.from, lim=(v,a,b)=>Math.min(b,Math.max(a,v)), min=.1;
+  let dx=(e.clientX-cropDrag.x)/box.width, dy=(e.clientY-cropDrag.y)/box.height;
+  if(cropDrag.c){
+    const n=[...f];
+    if(cropDrag.c[0]==='0') n[0]=lim(f[0]+dx,0,f[2]-min); else n[2]=lim(f[2]+dx,f[0]+min,1);
+    if(cropDrag.c[1]==='0') n[1]=lim(f[1]+dy,0,f[3]-min); else n[3]=lim(f[3]+dy,f[1]+min,1);
+    crop=n;
+  }else{dx=lim(dx,-f[0],1-f[2]);dy=lim(dy,-f[1],1-f[3]);crop=[f[0]+dx,f[1]+dy,f[2]+dx,f[3]+dy]}
+  showCrop();
+};
+$('cropSel').onpointerup=$('cropSel').onpointercancel=()=>{cropDrag=null};
+$('cropOk').onclick=()=>{
+  const p=$('cropPic'), x=crop[0]*p.width, y=crop[1]*p.height, w=(crop[2]-crop[0])*p.width, h=(crop[3]-crop[1])*p.height;
+  const k=Math.min(1,240/Math.max(w,h)), c=document.createElement('canvas'), full=coverFull;
+  c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(p,x,y,w,h,0,0,c.width,c.height);
+  setCover(c.toDataURL('image/jpeg',0.8)); coverFull=full;
+  $('coverMsg').textContent='Bild zugeschnitten.'; $('cropDlg').close();
 };
 
 const BASE_STATUS=['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher'];
@@ -160,12 +210,20 @@ const used=k=>[...all.values()].filter(b=>!b.deleted&&(b.type||'book')==='book')
 const uniq=l=>[...new Set(l)];
 const statuses=()=>uniq([...BASE_STATUS,...used('status').sort((a,b)=>a.localeCompare(b,'de'))]);
 const opt=(text,value=text)=>new Option(text,value);
+/* Aufklappbare Auswahl mit „+ Neu …“ und Eingabefeld darunter */
+const NEW={genre:['newGenre','+ Neues Genre …'],place:['newPlace','+ Neuer Standort …'],status:['newStatus','+ Neuer Status …'],scanPlace:['newScanPlace','+ Neuer Standort …']};
+function fillPick(id,list,value){
+  $(id).replaceChildren(...list.map(x=>opt(x)),opt(NEW[id][1],'__new'));
+  if(id!=='status') $(id).prepend(opt('Keine Angabe',''));
+  $(id).value=value||''; $(NEW[id][0]).value=''; $(NEW[id][0]+'Row').hidden=true;
+}
+const fillUsed=(id,k,value)=>fillPick(id,uniq([...used(k),value].filter(Boolean)).sort((a,b)=>a.localeCompare(b,'de')),value);
+const picked=id=>($(id).value==='__new'?$(NEW[id][0]).value:$(id).value).trim();
+for(const id in NEW) $(id).onchange=()=>{const i=$(NEW[id][0]), on=$(id).value==='__new';$(NEW[id][0]+'Row').hidden=!on;if(on)i.focus()};
 function refreshLists(){
   const now=$('filter').value, list=statuses();
   $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'));
   $('filter').value=list.includes(now)||now==='lent'?now:'';
-  for(const [id,k] of [['genres','genre'],['places','place']])
-    $(id).replaceChildren(...uniq(used(k)).sort((a,b)=>a.localeCompare(b,'de')).map(x=>opt(x)));
 }
 function render(){
   refreshLists();
@@ -190,9 +248,8 @@ function openForm(id,values){
   formSession++; $('ocrMsg').textContent='';
   editing=id; armed=false;
   const b=values||books.get(id)||{status:'Ungelesen'};
-  $('status').replaceChildren(...statuses().map(x=>opt(x)),opt('+ Neuer Status …','__new'));
-  $('newStatus').value=''; $('newStatusRow').hidden=true;
-  FIELDS.forEach(k=>$(k).value=b[k]||'');
+  FIELDS.forEach(k=>{if(!NEW[k])$(k).value=b[k]||''});
+  fillPick('status',statuses(),b.status); fillUsed('genre','genre',b.genre); fillUsed('place','place',b.place);
   pages=[...(b.photos||[])]; showPages();
   setCover(b.cover); $('coverMsg').textContent='';
   $('head').textContent=(id?'Bearbeiten: ':'Neu: ')+(kind==='exam'?'Klassenarbeit':'Buch');
@@ -200,14 +257,13 @@ function openForm(id,values){
   $('dlg').showModal();
 }
 $('add').onclick=()=>openForm(null);
-$('status').onchange=()=>{$('newStatusRow').hidden=$('status').value!=='__new';if(!$('newStatusRow').hidden)$('newStatus').focus()};
 $('cancel').onclick=()=>$('dlg').close();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
 
 function record(){
   const b={added:books.get(editing)?.added||Date.now(),type:kind};
-  FIELDS.forEach(k=>b[k]=$(k).value.trim());
-  if(b.status==='__new') b.status=$('newStatus').value.trim()||'Ungelesen';
+  FIELDS.forEach(k=>b[k]=NEW[k]?picked(k):$(k).value.trim());
+  if($('status').value==='__new'&&!b.status) b.status='Ungelesen';
   if(kind==='exam') b.photos=[...pages]; else b.cover=cover;
   return b;
 }
@@ -358,13 +414,18 @@ function scanRow(title,info){
 async function addScanned(n){
   /* sofort speichern, Titel und Autor danach ergänzen */
   const id=newId(), b={added:Date.now(),type:'book',cover:''};
-  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:'ISBN '+n,isbn:n,status:'Ungelesen',place:$('scanPlace').value.trim()});
+  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:'ISBN '+n,isbn:n,status:'Ungelesen',place:picked('scanPlace')});
   try{await put(id,b)}catch{scanLast='';scanSay('Speichern hat nicht geklappt. Bitte noch einmal scannen.');return}
   scanSeen.add(n); scanCount++; scanTitle();
   const row=scanRow('ISBN '+n,'Suche Titel …'), undo=document.createElement('button');
   undo.type='button'; undo.textContent='Entfernen';
   undo.onclick=async()=>{undo.disabled=true;try{await remove(id);row.li.remove();scanSeen.delete(n);scanCount--;scanTitle()}catch{undo.disabled=false}};
   row.li.append(undo); scanSay('Erfasst. Nächstes Buch bitte.');
+  findCover(n).then(async c=>{
+    const now=all.get(id); if(!c||!now||now.deleted||now.cover) return;
+    await put(id,{...now,cover:c});
+    const pic=new Image(); pic.src=c; pic.alt=''; row.li.prepend(pic);
+  }).catch(()=>{});
   findBook(n).then(async r=>{
     const now=all.get(id); if(!now||now.deleted) return;
     if(!r){row.m.textContent='Titel nicht gefunden. Bitte später im Buch eintragen.';return}
@@ -375,7 +436,7 @@ async function addScanned(n){
 const scanTitle=()=>$('scanHead').textContent=scanMode==='one'?'Barcode scannen':'Bücher scannen'+(scanCount?' · '+scanCount+' erfasst':'');
 function openScanner(mode){
   scanMode=mode; scanSeen=new Set(); scanLast=''; scanCount=0; $('scanList').replaceChildren(); scanTitle();
-  $('scanPlaceRow').hidden=mode==='one'; $('scanEnd').textContent=mode==='one'?'Abbrechen':'Fertig';
+  fillUsed('scanPlace','place',''); $('scanPlaceRow').hidden=mode==='one'; $('scanEnd').textContent=mode==='one'?'Abbrechen':'Fertig';
   $('scanDlg').showModal(); startCamera();
 }
 $('scan').onclick=()=>openScanner('one');
@@ -415,10 +476,28 @@ async function findBook(n){
   for(const source of [fromLobid,fromOpenLibrary]){try{const r=await source(n);if(r?.title)return r}catch{}}
   return null;
 }
+/* Cover zur ISBN von Open Library: als kleines Bild speichern, sonst wenigstens die Bildadresse */
+async function findCover(n){
+  const url='https://covers.openlibrary.org/b/isbn/'+(isbn13(n)||n)+'-M.jpg';
+  try{
+    const r=await fetch(url+'?default=false',{signal:AbortSignal.timeout(15000)});
+    return r.ok?await thumb(await r.blob()):'';
+  }catch{}
+  return new Promise(ok=>{const i=new Image(), t=setTimeout(()=>ok(''),15000), end=v=>{clearTimeout(t);ok(v)};i.onload=()=>end(i.naturalWidth>1?url:'');i.onerror=()=>end('');i.src=url+'?default=false'});
+}
+async function lookupCover(n){
+  if(cover) return;
+  const session=formSession; $('coverMsg').textContent='Suche Cover …';
+  const c=await findCover(n);
+  if(session!==formSession||!$('dlg').open) return;
+  if(cover){if($('coverMsg').textContent==='Suche Cover …')$('coverMsg').textContent='';return}
+  if($('isbn').value.replace(/[^0-9X]/gi,'')!==n){$('coverMsg').textContent='';return}
+  setCover(c); coverAuto=!!c; $('coverMsg').textContent=c?'Cover gefunden. Bitte kurz prüfen.':'Kein Cover gefunden. Du kannst es fotografieren.';
+}
 async function lookup(){
   const n=$('isbn').value.replace(/[^0-9X]/gi,''), target=editing;
   if(n.length!==10&&n.length!==13){$('msg').textContent='Bitte eine ISBN mit 10 oder 13 Stellen eingeben.';return}
-  $('msg').textContent='Suche …';
+  $('msg').textContent='Suche …'; lookupCover(n);
   const r=await findBook(n);
   if(editing!==target||$('isbn').value.replace(/[^0-9X]/gi,'')!==n||!$('dlg').open) return;
   if(r){for(const k of ['title','author']) if(!$(k).value.trim()||NO_TITLE.test($(k).value)) $(k).value=r[k]||'';
@@ -509,10 +588,10 @@ function setReceiving(on){
 }
 async function takePhoto(blob){
   const open_=$('dlg').open;
-  if(open_&&kind==='book'&&cover){await put(editing||newId(),{...record(),title:$('title').value.trim()||'Neues Buch'}); $('dlg').close()}
+  if(open_&&kind==='book'&&cover&&!coverAuto){await put(editing||newId(),{...record(),title:$('title').value.trim()||'Neues Buch'}); $('dlg').close()}
   if(!$('dlg').open) openForm(null);
   if(kind==='exam'){await addPhoto(blob); showPages()}
-  else{setCover(await thumb(blob))}
+  else{setCover(await thumb(blob)); coverFull=blob}
   if(!$('title').value.trim()) $('title').value=(kind==='exam'?'Arbeit vom ':'Buch vom ')+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   const id=editing||newId(); await put(id,record()); editing=id; $('del').hidden=false;
   $('msg').textContent='Foto vom Handy gespeichert.';
