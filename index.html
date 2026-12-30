@@ -41,6 +41,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <select class="b" id="filter" aria-label="Filter"><option value="">Alle Bücher</option><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option>Arbeitsbuch</option><option>PocketTeacher</option><option value="lent">Verliehen</option></select>
 <select id="sort" aria-label="Sortierung"><option value="title">Nach Titel</option><option value="author">Nach Autor</option><option value="added">Neueste zuerst</option></select>
 </div>
+<div class="row b"><button id="authorsBtn" type="button">Autorenliste</button><button id="authorClear" class="pri" type="button" hidden></button></div>
 
 <style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
 <ul id="list"></ul>
@@ -91,6 +92,13 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="authorsDlg">
+<style>#authorsList{list-style:none;margin:8px 0;padding:0;max-height:56vh;overflow:auto}#authorsList button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;margin-bottom:6px}#authorsList span{min-width:0;overflow-wrap:anywhere}#authorsList small{color:var(--mut);flex:none}#authorsList .abc{font-weight:600;color:var(--acc);margin:10px 0 4px}</style>
+<strong id="authorsHead"></strong>
+<input id="authorsQ" type="search" placeholder="Autor suchen" aria-label="Autor suchen" style="width:100%;margin-top:8px">
+<ul id="authorsList"></ul>
+<div class="row"><button id="authorsEnd" type="button">Schließen</button></div>
+</dialog>
 <dialog id="camDlg">
 <strong>Foto aufnehmen</strong>
 <video id="camVid" muted playsinline style="display:block;width:100%;max-height:56vh;background:#000;border-radius:12px;margin-top:8px"></video>
@@ -270,10 +278,43 @@ function refreshLists(){
   $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'));
   $('filter').value=list.includes(now)||now==='lent'?now:'';
 }
+/* Autorenliste: mehrere Autoren sind mit ; getrennt, „Max Muster“ und „Muster, Max“ gelten als derselbe */
+const authorsOf=b=>String(b.author||'').split(';').map(a=>a.trim()).filter(Boolean);
+const authorKey=a=>(a.includes(',')?a:surnameFirst(a)).toLowerCase().replace(/\s+/g,' ').replace(/ ?, ?/,', ');
+const authorKeys=b=>{const k=authorsOf(b).map(authorKey);return k.length?uniq(k):['']};
+let authorPick=null;
+function authorIndex(){
+  const m=new Map();
+  for(const b of books.values()){
+    const names=authorsOf(b);
+    for(const k of authorKeys(b)){
+      const e=m.get(k)||{key:k,name:'',count:0}, name=names.find(a=>authorKey(a)===k)||'Ohne Autor';
+      if(!e.name||(!e.name.includes(',')&&name.includes(','))) e.name=name;
+      e.count++; m.set(k,e);
+    }
+  }
+  return [...m.values()].sort((a,b)=>!a.key-!b.key||a.key.localeCompare(b.key,'de'));
+}
+function setAuthor(e){authorPick=e;$('authorClear').hidden=!e;if(e)$('authorClear').textContent=e.name+' ✕';render()}
+function showAuthors(){
+  const index=authorIndex(), q=$('authorsQ').value.trim().toLowerCase(), n=index.filter(e=>e.key).length; let abc='';
+  $('authorsHead').textContent=n+(n===1?' Autor':' Autoren');
+  $('authorsList').replaceChildren(...index.filter(e=>!q||e.name.toLowerCase().includes(q)||e.key.includes(q)).flatMap(e=>{
+    const li=document.createElement('li'), btn=document.createElement('button'), t=document.createElement('span'), c=document.createElement('small'), out=[];
+    const letter=e.key?e.key[0].normalize('NFD')[0].toUpperCase():'';
+    if(letter&&letter!==abc){abc=letter;out.push(Object.assign(document.createElement('li'),{className:'abc',textContent:letter}))}
+    btn.type='button'; t.textContent=e.name; c.textContent=e.count+(e.count===1?' Buch':' Bücher');
+    btn.append(t,c); btn.onclick=()=>{$('authorsDlg').close();setAuthor(e)}; li.append(btn); out.push(li); return out;
+  }));
+}
+$('authorsBtn').onclick=()=>{$('authorsQ').value='';showAuthors();$('authorsDlg').showModal()};
+$('authorsQ').oninput=showAuthors;
+$('authorsEnd').onclick=()=>$('authorsDlg').close();
+$('authorClear').onclick=()=>setAuthor(null);
 function render(){
   refreshLists();
   const q=$('q').value.trim().toLowerCase(), f=$('filter').value, s=$('sort').value;
-  const rows=[...books].filter(([,b])=>(kind==='exam'||!f||(f==='lent'?b.lent:b.status===f))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
+  const rows=[...books].filter(([,b])=>(kind==='exam'||((!f||(f==='lent'?b.lent:b.status===f))&&(!authorPick||authorKeys(b).includes(authorPick.key))))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
   rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de'));
   $('list').replaceChildren(...rows.map(([id,b])=>{
     const pic=document.createElement(isPic(b.cover)?'img':'i'), box=document.createElement('span');
