@@ -18,7 +18,7 @@ main{max-width:640px;margin:0 auto;padding:16px 14px 96px}
 input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-height:44px}
 button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.tabs button[aria-pressed=true]{background:var(--acc);color:var(--on)}.exam .b,.book .e{display:none!important}
+.tabs button[aria-pressed=true]{background:var(--acc);color:var(--on)}.exam .b,.book .e,.mag .e,.book .m,.exam .m,.mag .bo,.deck .e,.deck .m,.book .d,.mag .d,.exam .d{display:none!important}.tabs button{padding:10px 4px}@media (max-width:560px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 40%}}
 #pages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#pages img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}#pages button{padding:0;border:0}
 #view{width:100%;max-width:100%;max-height:100%;height:100%;padding:8px}#viewImg{display:block;width:100%;margin-top:8px}
 </style>
@@ -28,7 +28,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <style>h1{margin:0;font-size:1.5rem}#info{color:var(--mut);font-size:.9rem;margin:2px 0 12px}#q{width:100%}.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}</style>
 <h1>Mein Bücherregal</h1>
 <div id="info" role="status">Lade …</div>
-<div class="row tabs"><button id="tabBook" type="button" aria-pressed="true">Bücher</button><button id="tabExam" type="button" aria-pressed="false">Klassenarbeiten</button></div>
+<div class="row tabs"><button id="tabBook" type="button" aria-pressed="true">Bücher</button><button id="tabMag" type="button" aria-pressed="false">Zeitschriften</button><button id="tabDeck" type="button" aria-pressed="false">Kartendecks</button><button id="tabExam" type="button" aria-pressed="false">Klassenarbeiten</button></div>
 <div class="row" id="gRow" hidden><button id="gSync" type="button">Mit Google Drive synchronisieren</button></div>
 <div class="row" id="phoneRow" hidden><button id="send" type="button">Foto an PC senden</button><button id="recv" type="button" aria-pressed="false">Empfang am PC starten</button></div>
 <input id="sendFile" type="file" accept="image/*" capture="environment" hidden>
@@ -41,13 +41,13 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <select class="b" id="filter" aria-label="Filter"><option value="">Alle Bücher</option><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option>Arbeitsbuch</option><option>PocketTeacher</option><option value="lent">Verliehen</option></select>
 <select id="sort" aria-label="Sortierung"><option value="title">Nach Titel</option><option value="author">Nach Autor</option><option value="added">Neueste zuerst</option></select>
 </div>
-<div class="row b"><button id="authorsBtn" type="button">Autorenliste</button><button id="authorClear" class="pri" type="button" hidden></button></div>
+<div class="row b bo"><button id="authorsBtn" type="button">Autorenliste</button><button id="authorClear" class="pri" type="button" hidden></button></div>
 
 <style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-noblurb{width:30px;border-radius:50%;border:2px solid var(--mut);color:var(--mut);font-size:1rem}#list .m-contents{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
 <ul id="list"></ul>
 <div id="empty" hidden></div>
 <div class="row b"><button id="exp" type="button">Als CSV sichern</button><button id="impBtn" type="button">CSV einlesen</button></div>
-<div class="row b"><button id="renBtn" type="button">Genre, Standort, Status umbenennen</button><button id="keyBtn" type="button">Klappentexte einrichten</button></div>
+<div class="row b"><button id="renBtn" type="button">Genre, Standort, Status umbenennen</button><button id="keyBtn" class="bo" type="button">Klappentexte einrichten</button></div>
 <input id="imp" type="file" accept=".csv,text/csv,text/comma-separated-values" hidden>
 
 <style>#add{position:fixed;right:16px;bottom:16px;border-radius:30px;padding:14px 20px;box-shadow:0 4px 14px #0005}
@@ -68,8 +68,10 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row e"><button id="addPage" type="button">Seite fotografieren</button><button id="pickPage" type="button">Bild auswählen</button></div>
 <input id="pageFile" type="file" accept="image/*" capture="environment" hidden><input id="pickFile" type="file" accept="image/*" multiple hidden>
 <div class="cols"><label>Titel *<input id="title" required></label>
-<label class="b">Autor<input id="author" placeholder="Nachname, Vorname"></label></div>
-<label class="b">ISBN<input id="isbn" inputmode="numeric"></label>
+<label class="m">Heft / Ausgabe<input id="issue" placeholder="z. B. 12/1987"></label>
+<label class="d">Anzahl Karten<input id="cards" inputmode="numeric" placeholder="z. B. 78"></label>
+<label class="b bo">Autor<input id="author" placeholder="Nachname, Vorname"></label></div>
+<label class="b"><span id="isbnName" style="margin:0;font-size:inherit;color:inherit">ISBN</span><input id="isbn" inputmode="numeric"></label>
 <div class="cols isbn"><div class="row b"><button id="scan" type="button">ISBN scannen</button></div>
 <div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div></div>
 <div class="cols"><div>
@@ -88,12 +90,13 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label class="e">Datum<input id="date" type="date"></label>
 <label class="e">Note<input id="grade"></label>
 <label>Notiz<textarea id="note" rows="4"></textarea></label>
-<label class="b" style="display:flex;align-items:center;gap:10px;font-size:.95rem;color:var(--ink)"><input id="noblurbBox" type="checkbox" style="width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)"><span style="width:auto;margin:0">Kein Klappentext vorhanden (schon gesucht)</span></label><input id="noblurb" type="hidden">
+<label class="b bo" style="display:flex;align-items:center;gap:10px;font-size:.95rem;color:var(--ink)"><input id="noblurbBox" type="checkbox" style="width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)"><span style="width:auto;margin:0">Kein Klappentext vorhanden (schon gesucht)</span></label><input id="noblurb" type="hidden">
 <label class="b">Inhaltsverzeichnis / Stichwörter<textarea id="contents" rows="6"></textarea></label>
 <div class="row b"><button id="ocrShoot" type="button">Seite fotografieren</button><button id="ocrPick" type="button">Bild auswählen</button></div>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
 <div class="b" id="ocrMsg" role="status"></div>
-<label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
+<div class="cols"><label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
+<label class="b">Liste<select id="shelf"><option value="book">Bücher</option><option value="mag">Zeitschriften</option><option value="deck">Kartendecks</option></select></label></div>
 <div id="msg" role="alert"></div>
 <div class="row"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
 </form>
@@ -152,7 +155,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <strong id="scanHead"></strong>
 <div id="scanBox"><video id="scanVid" muted playsinline></video></div>
 <div id="scanMsg" role="status"></div>
-<div class="row" style="margin-top:0"><button id="readNum" type="button" hidden>Kein Barcode? Gedruckte ISBN lesen</button></div>
+<div class="row" style="margin-top:0"><button id="readNum" type="button" hidden>Kein Barcode? Gedruckte Nummer lesen</button></div>
 <label id="scanPlaceRow">Standort für alle (freiwillig)<select id="scanPlace"></select></label>
 <label id="newScanPlaceRow" hidden>Neuer Standort<input id="newScanPlace" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"></label>
 <div class="row"><button id="torch" type="button" aria-pressed="false" hidden>Licht</button><button id="scanPhoto" type="button">Foto statt Kamera</button><button id="scanEnd" class="pri" type="button">Fertig</button></div>
@@ -164,9 +167,16 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 const $=id=>document.getElementById(id);
-const F=['title','author','isbn','genre','place','status','lent','note','contents','noblurb'];
-const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Kein Klappentext','Cover'];
+const F=['title','author','isbn','genre','place','status','lent','note','contents','noblurb','issue','cards'];
+const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Kein Klappentext','Heft','Karten','Cover'];
 const FIELDS=[...F,'topic','klasse','year','date','grade'];
+/* Bezeichnungen der vier Listen */
+const LISTS={
+  book:{tab:'tabBook',one:'Buch',many:'Bücher',add:'+ Buch',none:'Noch keine Bücher. Tippe unten auf „+ Buch“.',fresh:'Neues Buch',file:'buecher.csv',search:'Titel, Autor, Genre, Standort, ISBN suchen'},
+  mag:{tab:'tabMag',one:'Zeitschrift',many:'Zeitschriften',add:'+ Heft',none:'Noch keine Zeitschriften. Tippe unten auf „+ Heft“ oder scanne sie.',fresh:'Neue Zeitschrift',file:'zeitschriften.csv',search:'Titel, Heft, Genre, Standort, ISSN suchen'},
+  deck:{tab:'tabDeck',one:'Kartendeck',many:'Kartendecks',add:'+ Deck',none:'Noch keine Kartendecks. Tippe unten auf „+ Deck“ oder scanne sie.',fresh:'Neues Kartendeck',file:'kartendecks.csv',search:'Titel, Autor, Genre, Standort, ISBN suchen'},
+  exam:{tab:'tabExam',one:'Arbeit',many:'Arbeiten',add:'+ Arbeit',none:'Noch keine Arbeiten. Tippe unten auf „+ Arbeit“.',fresh:'Neue Arbeit',search:'Titel, Thema, Klasse, Schuljahr suchen'}
+};
 let kind='book', pages=[], vi=0;
 let cover='', coverAuto=false, coverFull=null, books=new Map(), editing=null, armed=false, ready=false;
 
@@ -280,7 +290,8 @@ $('cropOk').onclick=async()=>{
 
 const BASE_STATUS=['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher'];
 /* Auswahllisten aus den Vorgaben und dem, was schon bei Büchern eingetragen ist */
-const used=k=>[...all.values()].filter(b=>!b.deleted&&(b.type||'book')==='book').map(b=>b[k]).filter(Boolean);
+const onShelf=b=>!b.deleted&&['book','mag','deck'].includes(b.type||'book');
+const used=k=>[...all.values()].filter(onShelf).map(b=>b[k]).filter(Boolean);
 const uniq=l=>[...new Set(l)];
 /* Umbenannte Vorgaben beim Status liegen als eigener Eintrag bei den Büchern und werden so mit synchronisiert */
 const NAMES='_namen', baseStatus=x=>all.get(NAMES)?.status?.[x]||x;
@@ -290,7 +301,7 @@ const opt=(text,value=text)=>new Option(text,value);
 const NEW={genre:['newGenre','+ Neues Genre …'],place:['newPlace','+ Neuer Standort …'],status:['newStatus','+ Neuer Status …'],scanPlace:['newScanPlace','+ Neuer Standort …']};
 function fillPick(id,list,value){
   $(id).replaceChildren(...list.map(x=>opt(x)),opt(NEW[id][1],'__new'));
-  if(id!=='status') $(id).prepend(opt('Keine Angabe',''));
+  if(id!=='status'||kind==='deck') $(id).prepend(opt('Keine Angabe',''));
   $(id).value=value||''; $(NEW[id][0]).value=''; $(NEW[id][0]+'Row').hidden=true;
 }
 const fillUsed=(id,k,value)=>fillPick(id,uniq([...used(k),value].filter(Boolean)).sort((a,b)=>a.localeCompare(b,'de')),value);
@@ -298,7 +309,7 @@ const picked=id=>($(id).value==='__new'?$(NEW[id][0]).value:$(id).value).trim();
 for(const id in NEW) $(id).onchange=()=>{const i=$(NEW[id][0]), on=$(id).value==='__new';$(NEW[id][0]+'Row').hidden=!on;if(on)i.focus()};
 async function renameValue(k,from,to){
   const old=new Map(all), updated=Date.now(); let n=0;
-  for(const [id,b] of old) if(!b.deleted&&(b.type||'book')==='book'&&b[k]===from){all.set(id,{...b,[k]:to,updated});n++}
+  for(const [id,b] of old) if(onShelf(b)&&b[k]===from){all.set(id,{...b,[k]:to,updated});n++}
   if(k==='status'){
     const map={...all.get(NAMES)?.status}; let hit=false;
     for(const x of BASE_STATUS) if(baseStatus(x)===from){map[x]=to;hit=true}
@@ -324,13 +335,13 @@ $('renOk').onclick=async()=>{
   const k=$('renKind').value, from=$('renOld').value, to=$('renNew').value.trim();
   if(!to||to===from||to==='__new'){$('renMsg').textContent='Bitte einen neuen Namen eingeben.';return}
   if(renNames().includes(to)&&renSure!==to){renSure=to;$('renMsg').textContent='„'+to+'“ gibt es schon. Noch einmal auf „Umbenennen“ tippen, um beide zusammenzulegen. Das lässt sich nicht rückgängig machen.';return}
-  try{const n=await renameValue(k,from,to);renFill(to);$('renMsg').textContent='„'+from+'“ heißt jetzt „'+to+'“ ('+n+(n===1?' Buch':' Bücher')+' geändert).'}
+  try{const n=await renameValue(k,from,to);renFill(to);$('renMsg').textContent='„'+from+'“ heißt jetzt „'+to+'“ ('+n+(n===1?' Eintrag':' Einträge')+' geändert).'}
   catch{$('renMsg').textContent='Umbenennen hat nicht geklappt. Es wurde nichts geändert.'}
 };
 function refreshLists(){
   const now=$('filter').value, list=statuses();
-  $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'),opt('Klappentext fehlt noch','__todo'));
-  $('filter').value=list.includes(now)||now==='lent'||now==='__todo'?now:'';
+  $('filter').replaceChildren(opt('Alle '+LISTS[kind].many,''),...list.map(x=>opt(x)),opt('Verliehen','lent'),...(kind==='mag'?[]:[opt('Klappentext fehlt noch','__todo')]));
+  $('filter').value=list.includes(now)||now==='lent'||(now==='__todo'&&kind!=='mag')?now:'';
 }
 /* Autorenliste: mehrere Autoren sind mit ; getrennt, „Max Muster“ und „Muster, Max“ gelten als derselbe */
 const authorsOf=b=>String(b.author||'').split(';').map(a=>a.trim()).filter(Boolean);
@@ -368,15 +379,15 @@ $('authorClear').onclick=()=>setAuthor(null);
 function render(){
   refreshLists();
   const q=$('q').value.trim().toLowerCase(), f=$('filter').value, s=$('sort').value;
-  const rows=[...books].filter(([,b])=>(kind==='exam'||((!f||(f==='lent'?b.lent:f==='__todo'?!String(b.note||'').trim()&&!b.noblurb:b.status===f))&&(!authorPick||authorKeys(b).includes(authorPick.key))))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
-  rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de'));
+  const rows=[...books].filter(([,b])=>(kind==='exam'||((!f||(f==='lent'?b.lent:f==='__todo'?!String(b.note||'').trim()&&!b.noblurb:b.status===f))&&(kind==='mag'||!authorPick||authorKeys(b).includes(authorPick.key))))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
+  rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de')||String(a.issue||'').localeCompare(String(b.issue||''),'de',{numeric:true}));
   shownIds=rows.map(([id])=>id);
   $('list').replaceChildren(...rows.map(([id,b])=>{
     const pic=document.createElement(isPic(b.cover)?'img':'i'), box=document.createElement('span');
     if(isPic(b.cover)){pic.src=b.cover;pic.alt=''}
     const li=document.createElement('li'), btn=document.createElement('button'), t=document.createElement('b'), m=document.createElement('small');
     btn.type='button'; t.textContent=b.title;
-    m.textContent=(kind==='exam'?[b.topic,b.klasse&&'Klasse '+b.klasse,b.year,b.grade&&'Note '+b.grade,(b.photos||[]).length+' S.']:[b.author,b.place,b.status,b.lent&&'verliehen an '+b.lent]).filter(Boolean).join(' · ');
+    m.textContent=(kind==='exam'?[b.topic,b.klasse&&'Klasse '+b.klasse,b.year,b.grade&&'Note '+b.grade,(b.photos||[]).length+' S.']:[b.issue&&'Heft '+b.issue,b.cards&&b.cards+' Karten',b.author,b.place,b.status,b.lent&&'verliehen an '+b.lent]).filter(Boolean).join(' · ');
     box.append(t,m); btn.append(pic,box);
     /* Symbole: Notiz und Inhaltsverzeichnis/Stichwörter vorhanden */
     const marks=document.createElement('em');
@@ -387,20 +398,20 @@ function render(){
     btn.onclick=()=>openForm(id); li.append(btn); return li;
   }));
   $('empty').hidden=!ready||rows.length>0;
-  $('empty').textContent=books.size?'Kein Treffer.':kind==='exam'?'Noch keine Arbeiten. Tippe unten auf „+ Arbeit“.':'Noch keine Bücher. Tippe unten auf „+ Buch“.';
-  if(ready) $('info').textContent=books.size+(kind==='exam'?(books.size===1?' Arbeit':' Arbeiten'):(books.size===1?' Buch':' Bücher'))+(rows.length!==books.size?' · '+rows.length+' angezeigt':'');
+  $('empty').textContent=books.size?'Kein Treffer.':LISTS[kind].none;
+  if(ready) $('info').textContent=books.size+' '+(books.size===1?LISTS[kind].one:LISTS[kind].many)+(rows.length!==books.size?' · '+rows.length+' angezeigt':'');
 }
 
 let formSession=0;
 function openForm(id,values){
   formSession++; $('ocrMsg').textContent='';
   editing=id; armed=false;
-  const b=values||books.get(id)||{status:baseStatus('Ungelesen')};
+  const b=values||books.get(id)||{status:kind==='deck'?'':baseStatus('Ungelesen')};
   FIELDS.forEach(k=>{if(!NEW[k])$(k).value=b[k]||''});
   fillPick('status',statuses(),b.status); fillUsed('genre','genre',b.genre); fillUsed('place','place',b.place);
   pages=[...(b.photos||[])]; showPages();
   setCover(b.cover); $('coverMsg').textContent='';
-  $('head').textContent=(id?'Bearbeiten: ':'Neu: ')+(kind==='exam'?'Klassenarbeit':'Buch');
+  $('head').textContent=(id?'Bearbeiten: ':'Neu: ')+(kind==='exam'?'Klassenarbeit':LISTS[kind].one); $('shelf').value=b.type&&b.type!=='exam'?b.type:kind==='exam'?'book':kind;
   $('del').hidden=!id; $('del').textContent='Löschen'; $('msg').textContent='';
   const at=shownIds.indexOf(id);
   $('prevBook').hidden=$('nextBook').hidden=!id; $('prevBook').disabled=at<1; $('nextBook').disabled=at<0||at>shownIds.length-2;
@@ -411,7 +422,7 @@ function openForm(id,values){
 }
 /* Verlassen des Formulars: bei Änderungen erst fragen */
 let formStart='', askThen=null;
-const formState=()=>JSON.stringify([FIELDS.map(k=>$(k).value),Object.values(NEW).map(([i])=>$(i).value),cover,pages]);
+const formState=()=>JSON.stringify([FIELDS.map(k=>$(k).value),Object.values(NEW).map(([i])=>$(i).value),cover,pages,$('shelf').value]);
 function leaveForm(then){
   if(formState()===formStart){then();return}
   askThen=then; if(!$('askDlg').open) $('askDlg').showModal();
@@ -443,7 +454,7 @@ $('cancel').onclick=()=>$('dlg').close();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
 
 function record(){
-  const b={added:books.get(editing)?.added||Date.now(),type:kind};
+  const b={added:books.get(editing)?.added||Date.now(),type:kind==='exam'?kind:$('shelf').value};
   FIELDS.forEach(k=>b[k]=NEW[k]?picked(k):$(k).value.trim());
   if($('status').value==='__new'&&!b.status) b.status=baseStatus('Ungelesen');
   if(kind==='exam') b.photos=[...pages]; else b.cover=cover;
@@ -457,11 +468,13 @@ async function saveForm(){
   catch{$('msg').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.';return false}
 }
 /* Android beendet die Seite oft, während die Kamera-App offen ist, dann geht das Foto verloren.
-   Dort wird deshalb direkt in der Seite fotografiert und das Bild an das jeweilige Eingabefeld gegeben. */
+   Am PC öffnet das Eingabefeld nur die Dateiauswahl. Deshalb wird dort und auf Android direkt in der Seite
+   fotografiert und das Bild an das jeweilige Eingabefeld gegeben. iPhone und iPad nehmen ihre Kamera-App. */
+const isAndroid=/Android/i.test(navigator.userAgent), isApple=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 let camStream=null, camInput='', camRun=0;
 function snap(input){
-  if(!/Android/i.test(navigator.userAgent)||!navigator.mediaDevices?.getUserMedia){$(input).click();return}
-  camInput=input; $('camEnd').textContent=input==='sendFile'?'Fertig':'Abbrechen'; $('camDlg').showModal(); startCam();
+  if(isApple||!navigator.mediaDevices?.getUserMedia){$(input).click();return}
+  camInput=input; $('camApp').textContent=isAndroid?'Kamera-App nehmen':'Bild auswählen'; $('camEnd').textContent=input==='sendFile'?'Fertig':'Abbrechen'; $('camDlg').showModal(); startCam();
 }
 function stopCam(){camRun++;camStream?.getTracks().forEach(t=>t.stop());camStream=null;$('camVid').srcObject=null;$('camShot').disabled=true}
 async function startCam(){
@@ -471,7 +484,7 @@ async function startCam(){
     if(run!==camRun){s.getTracks().forEach(t=>t.stop());return}
     camStream=s; $('camVid').srcObject=s; await $('camVid').play();
     if(run===camRun){$('camShot').disabled=false;$('camMsg').textContent=''}
-  }catch(e){if(run===camRun)$('camMsg').textContent=e.name==='NotAllowedError'?'Die Kamera ist für diese Seite gesperrt. Bitte in Chrome erlauben oder „Kamera-App nehmen“.':'Die Kamera lässt sich hier nicht öffnen. Bitte „Kamera-App nehmen“.'}
+  }catch(e){if(run===camRun)$('camMsg').textContent=e.name==='NotAllowedError'?'Die Kamera ist für diese Seite gesperrt. Bitte im Browser links neben der Adresse erlauben oder „'+$('camApp').textContent+'“.':(e.name==='NotReadableError'?'Die Kamera wird gerade von einem anderen Programm benutzt.':e.name==='NotFoundError'?'An diesem Gerät wurde keine Kamera gefunden.':'Die Kamera lässt sich hier nicht öffnen.')+' Alternativ „'+$('camApp').textContent+'“.'}
 }
 $('camShot').onclick=async()=>{
   const v=$('camVid'), input=$(camInput); if(!v.videoWidth) return;
@@ -538,13 +551,16 @@ for(const inp of [$('pageFile'),$('pickFile')]) inp.onchange=async()=>{
   try{for(const f of files) await addPhoto(f); showPages()}catch{$('msg').textContent='Ein Bild konnte nicht gelesen werden.'}
 };
 function setKind(k){
-  kind=k; $('tabBook').setAttribute('aria-pressed',k==='book'); $('tabExam').setAttribute('aria-pressed',k==='exam');
-  document.querySelector('main').className=k; $('add').textContent=k==='exam'?'+ Arbeit':'+ Buch';
-  if(k==='exam'&&$('sort').value==='author') $('sort').value='added';
-  $('sort').querySelector('[value=author]').hidden=k==='exam';
+  kind=k; for(const x in LISTS) $(LISTS[x].tab).setAttribute('aria-pressed',x===k); authorPick=null; $('authorClear').hidden=true;
+  const mag=k==='mag'; $('isbnName').textContent=mag?'ISSN':'ISBN'; $('scan').textContent=mag?'ISSN scannen':'ISBN scannen';
+  $('lookup').textContent=mag?'Titel zur ISSN suchen':'Titel und Autor zur ISBN suchen'; $('multiScan').textContent=mag?'ISSN scannen (mehrere nacheinander)':k==='deck'?'Barcode scannen (mehrere nacheinander)':'ISBN scannen (mehrere nacheinander)';
+  $('q').placeholder=LISTS[k].search;
+  document.querySelector('main').className=k; $('add').textContent=LISTS[k].add;
+  const noAuthor=mag||k==='exam'; if(noAuthor&&$('sort').value==='author') $('sort').value=mag?'title':'added';
+  $('sort').querySelector('[value=author]').hidden=noAuthor;
   visible(); render();
 }
-$('tabBook').onclick=()=>setKind('book'); $('tabExam').onclick=()=>setKind('exam');
+for(const x in LISTS) $(LISTS[x].tab).onclick=()=>setKind(x);
 
 $('del').onclick=async()=>{
   if(!armed){armed=true;$('del').textContent='Wirklich löschen?';return}
@@ -560,8 +576,30 @@ function isbn13(v){
   if(/^\d{9}[\dX]$/.test(n)){n='978'+n.slice(0,9);return n+check(n)}
   return /^97[89]\d{10}$/.test(n)&&check(n.slice(0,12))==n[12]?n:'';
 }
-const owner=(n,not)=>[...all].find(([id,b])=>id!==not&&!b.deleted&&(b.type||'book')==='book'&&isbn13(b.isbn)===n);
-const NO_TITLE=/^ISBN \d{13}$/;
+const owner=(n,not)=>[...all].find(([id,b])=>id!==not&&!b.deleted&&(b.type||'book')===(kind==='deck'?'deck':'book')&&(isbn13(b.isbn)||b.isbn)===n);
+const NO_TITLE=/^(ISBN \d{13}|EAN \d{13}|ISSN \d{4}-\d{3}[\dX])$/;
+/* ISSN aus Barcode (977 + 7 Stellen + 2 Zusatzstellen + Prüfziffer) oder achtstelliger Nummer, sonst '' */
+function issnOf(v){
+  const n=String(v||'').replace(/[^0-9X]/gi,'').toUpperCase(), check=t=>{const c=(11-[...t].reduce((s,d,i)=>s+d*(8-i),0)%11)%11;return c===10?'X':String(c)};
+  if(/^977\d{10}$/.test(n)){
+    if([...n].reduce((s,d,i)=>s+d*(i%2?3:1),0)%10) return '';
+    const t=n.slice(3,10); return t.slice(0,4)+'-'+t.slice(4)+check(t);
+  }
+  return /^\d{7}[\dX]$/.test(n)&&check(n.slice(0,7))===n[7]?n.slice(0,4)+'-'+n.slice(4):'';
+}
+const isIssn=n=>/^\d{4}-\d{3}[\dX]$/.test(n), eanOk=v=>/^\d{13}$/.test(v)&&[...v].reduce((s,d,i)=>s+d*(i%2?3:1),0)%10===0;
+/* Kartendecks tragen oft einen gewöhnlichen Warencode statt einer ISBN */
+const codeOf=v=>isbn13(v)||issnOf(v)||(kind==='deck'&&eanOk(String(v||''))?String(v):'');
+/* Zeitschriftentitel: zuerst eigene Einträge, dann Wikidata, dann lobid */
+async function findJournal(n){
+  const own=[...all.values()].find(b=>!b.deleted&&b.type==='mag'&&issnOf(b.isbn)===n&&b.title&&!NO_TITLE.test(b.title)); if(own) return own.title;
+  try{
+    const api='https://www.wikidata.org/w/api.php?format=json&origin=*&action=', hits=(await getJson(api+'query&list=search&srprop=&srlimit=1&srsearch=haswbstatement:P236='+n)).query?.search||[];
+    if(hits[0]){const l=(await getJson(api+'wbgetentities&props=labels&languages=de%7Cen%7Cmul&ids='+hits[0].title)).entities?.[hits[0].title]?.labels||{}, t=(l.de||l.mul||l.en)?.value; if(t) return t}
+  }catch{}
+  try{const m=(await getJson('https://lobid.org/resources/search?format=json&size=1&q='+encodeURIComponent('issn:("'+n+'" OR "'+n.replace('-','')+'")'))).member?.[0]; if(m?.title) return m.title}catch{}
+  return '';
+}
 let detector=null, scanMode='', scanRun=0, scanStream=null, scanSeen=new Set(), scanLast='', scanCount=0, hitTimer=null;
 const scanSay=t=>$('scanMsg').textContent=t;
 function loadDetector(){
@@ -592,18 +630,18 @@ async function startCamera(){
   $('readNum').hidden=false; $('torch').hidden=!stream.getVideoTracks()[0].getCapabilities?.().torch;
   let d; try{d=await loadDetector()}catch{if(run===scanRun)scanSay('Der Scanner konnte nicht geladen werden. Beim ersten Mal ist Internet nötig.');return}
   if(run!==scanRun) return;
-  scanSay('Barcode auf der Buchrückseite in den Rahmen halten.');
+  scanSay((kind==='mag'?'Barcode auf dem Heft':kind==='deck'?'Barcode auf der Schachtel':'Barcode auf der Buchrückseite')+' in den Rahmen halten.');
   let before='', empty=0;
   while(run===scanRun){
     if(numBusy){before='';await new Promise(ok=>setTimeout(ok,120));continue}
     let codes=[]; try{if($('scanVid').readyState>1) codes=await d.detect($('scanVid'))}catch{}
     if(run!==scanRun) return;
     if(numBusy) continue;
-    const n=codes.map(c=>isbn13(c.rawValue)).find(Boolean)||'';
+    const n=codes.map(c=>codeOf(c.rawValue)).find(Boolean)||'';
     /* erst zählen, wenn zweimal hintereinander dasselbe gelesen wurde */
     if(n&&n===before) await gotIsbn(n);
-    else if(!n&&codes.length) scanSay('Das ist kein ISBN-Barcode. Bitte den Code nehmen, der mit 978 oder 979 beginnt.');
-    empty=n?0:empty+1; if(empty>8) scanLast=''; /* Buch ist aus dem Bild */
+    else if(!n&&codes.length) scanSay('Das ist kein ISBN- oder ISSN-Barcode. Bitte den Code nehmen, der mit 978, 979 oder 977 beginnt.');
+    empty=n?0:empty+1; if(empty>(isIssn(scanLast)?20:8)) scanLast=''; /* Buch ist aus dem Bild */
     before=n; await new Promise(ok=>setTimeout(ok,120));
   }
 }
@@ -651,6 +689,11 @@ function straighten(c){
   x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.imageSmoothingQuality='high';x.translate(o.width/2,o.height/2);x.rotate(-best*Math.PI/180);x.drawImage(c,-c.width/2,-c.height/2); return o;
 }
 /* ISBN aus gelesenem Text: nur mit stimmiger Prüfziffer, zehnstellige nur mit „ISBN“ davor oder Bindestrichen */
+function issnFromText(text){
+  for(const m of text.matchAll(/[I1l|][S5]{2}N[^\dOolI|]{0,4}([\dOolI|]{4}\s?[-–—.]?\s?[\dOolI|]{3}[\dXOolI|])/gi)){const n=issnOf(m[1].replace(/[Oo]/g,'0').replace(/[lI|]/g,'1'));if(n)return n}
+  return '';
+}
+const codeFromText=t=>kind==='mag'?issnFromText(t)||isbnFromText(t):isbnFromText(t)||issnFromText(t);
 function isbnFromText(text){
   let ten='';
   for(const line of text.split('\n')){
@@ -668,21 +711,21 @@ let numBusy=false, scanSession=0;
 async function readNumber(sources){
   if(numBusy||ocrBusy){scanSay('Bitte kurz warten.');return}
   numBusy=ocrBusy=true; const session=scanSession; let n='', failed=false;
-  scanSay('Lese ISBN … (beim ersten Mal etwas länger)');
+  scanSay('Lese Nummer … (beim ersten Mal etwas länger)');
   try{
     const worker=await loadOcr();
     try{
       await worker.setParameters({tessedit_pageseg_mode:'11'});
       for(const [img,max] of sources){
         if(session!==scanSession||!$('scanDlg').open) break;
-        n=isbnFromText((await worker.recognize(straighten(grayPage(img,max)))).data.text); if(n) break;
+        n=codeFromText((await worker.recognize(straighten(grayPage(img,max)))).data.text); if(n) break;
       }
     }finally{await worker.setParameters({tessedit_pageseg_mode:'6'})}
   }catch{failed=true}
   finally{numBusy=ocrBusy=false; ocrSay('')}
   if(session!==scanSession||!$('scanDlg').open) return;
   if(failed) scanSay('Das Lesen hat nicht geklappt. Beim ersten Mal ist Internet nötig.');
-  else if(!n) scanSay('Keine ISBN erkannt. Näher heran, gerade und ohne Schatten noch einmal versuchen.');
+  else if(!n) scanSay('Keine ISBN oder ISSN erkannt. Näher heran, gerade und ohne Schatten noch einmal versuchen.');
   else{scanLast='';await gotIsbn(n)}
 }
 $('readNum').onclick=()=>{
@@ -696,11 +739,16 @@ async function gotIsbn(n){
   if(n===scanLast) return; scanLast=n;
   navigator.vibrate?.(80); $('scanBox').classList.add('hit'); clearTimeout(hitTimer); hitTimer=setTimeout(()=>$('scanBox').classList.remove('hit'),700);
   if(scanMode==='one'){
+    if(isIssn(n)!==(kind==='mag')){scanSay(isIssn(n)?'Das ist die ISSN einer Zeitschrift. Bitte unter „Zeitschriften“ anlegen.':'Das ist die ISBN eines Buches. Bitte unter „Bücher“ oder „Kartendecks“ anlegen.');return}
     $('scanDlg').close(); $('isbn').value=n;
+    if(kind==='deck'&&!isbn13(n)){$('msg').textContent='Barcode übernommen. Dazu gibt es keine Titelsuche, bitte den Titel eintragen.';return}
+    if(isIssn(n)){await lookup();return}
     const dup=owner(n,editing);
     if(dup) $('msg').textContent='Schon vorhanden: '+dup[1].title; else await lookup();
     return;
   }
+  /* von einer Zeitschrift gibt es viele Hefte mit derselben ISSN */
+  if(isIssn(n)){await addScanned(n);return}
   if(scanSeen.has(n)){scanSay('Schon gescannt. Nächstes Buch bitte.');return}
   const dup=owner(n);
   if(dup){scanSeen.add(n);scanRow(dup[1].title,'Schon vorhanden, nicht noch einmal angelegt');scanSay('Schon vorhanden: '+dup[1].title);return}
@@ -713,17 +761,29 @@ function scanRow(title,info){
 }
 async function addScanned(n){
   /* sofort speichern, Titel und Autor danach ergänzen */
-  const id=newId(), b={added:Date.now(),type:'book',cover:''};
-  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:'ISBN '+n,isbn:n,status:baseStatus('Ungelesen'),place:picked('scanPlace')});
+  const id=newId(), b={added:Date.now(),type:isIssn(n)?'mag':kind==='deck'?'deck':'book',cover:''}, mag=isIssn(n), start=(mag?'ISSN ':isbn13(n)?'ISBN ':'EAN ')+n;
+  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:start,isbn:n,status:b.type==='deck'?'':baseStatus('Ungelesen'),place:picked('scanPlace')});
   try{await put(id,b)}catch{scanLast='';scanSay('Speichern hat nicht geklappt. Bitte noch einmal scannen.');return}
   scanSeen.add(n); scanCount++; scanTitle();
-  const row=scanRow('ISBN '+n,'Suche Titel …'), undo=document.createElement('button');
+  const row=scanRow(start,'Suche Titel …'), undo=document.createElement('button');
   undo.type='button'; undo.textContent='Entfernen';
   undo.onclick=async()=>{undo.disabled=true;try{await remove(id);row.li.remove();scanSeen.delete(n);scanCount--;scanTitle()}catch{undo.disabled=false}};
   const btns=document.createElement('div'); btns.className='btns'; btns.append(undo); row.li.append(btns);
   const pic=new Image(); pic.alt=''; const show=c=>{pic.src=c;row.li.prepend(pic);add.remove()};
   const add=document.createElement('button'); add.type='button'; add.textContent='Cover'; add.onclick=()=>offerCover({id,show});
-  scanSay('Erfasst. Nächstes Buch bitte.');
+  scanSay(mag?'Zeitschrift erfasst. Nächstes Heft bitte.':'Erfasst. '+(b.type==='deck'?'Nächstes Deck bitte.':'Nächstes Buch bitte.'));
+  if(b.type==='deck'&&!isbn13(n)){btns.prepend(add);row.m.textContent='Kein Buchcode, deshalb keine Titelsuche. Bitte den Titel später eintragen.';return}
+  if(mag){
+    const heft=document.createElement('input'); heft.placeholder='Heft, z. B. 12/1987'; heft.setAttribute('aria-label','Heft / Ausgabe'); heft.style.width='100%';
+    heft.onchange=async()=>{const now=all.get(id);if(now&&!now.deleted)try{await put(id,{...now,issue:heft.value.trim()})}catch{scanSay('Das Heft konnte nicht gespeichert werden.')}};
+    row.box.append(heft); btns.prepend(add);
+    findJournal(n).then(async t=>{
+      const now=all.get(id); if(!now||now.deleted) return;
+      if(t&&now.title===start) await put(id,{...now,title:t});
+      row.b.textContent=all.get(id).title; row.m.textContent=t?'Zeitschrift · ISSN '+n:'Titel nicht gefunden. Bitte später eintragen.';
+    }).catch(()=>{row.m.textContent='Titel konnte nicht gespeichert werden.'});
+    return;
+  }
   findCover(n).then(async c=>{
     const now=all.get(id); if(!now||now.deleted||now.cover) return;
     if(!c){btns.prepend(add);return}
@@ -740,7 +800,7 @@ async function addScanned(n){
     row.b.textContent=all.get(id).title; row.m.textContent=all.get(id).author||'Autor nicht gefunden';
   }).catch(()=>{row.m.textContent='Titel konnte nicht gespeichert werden.'});
 }
-const scanTitle=()=>$('scanHead').textContent=scanMode==='one'?'ISBN scannen':'Bücher scannen'+(scanCount?' · '+scanCount+' erfasst':'');
+const scanTitle=()=>$('scanHead').textContent=scanMode==='one'?(kind==='mag'?'ISSN scannen':'ISBN scannen'):(kind==='exam'?'Bücher':LISTS[kind].many)+' scannen'+(scanCount?' · '+scanCount+' erfasst':'');
 function openScanner(mode){
   scanSession++;
   scanMode=mode; scanSeen=new Set(); scanLast=''; scanCount=0; $('scanList').replaceChildren(); scanTitle();
@@ -761,7 +821,7 @@ $('photo').onchange=async()=>{
   const file=$('photo').files[0]; $('photo').value=''; if(!file) return;
   scanSay('Lese Foto …');
   try{
-    const img=await createImageBitmap(file,{imageOrientation:'from-image'}), codes=await loadDetector().then(d=>d.detect(img)).catch(()=>[]), n=codes.map(c=>isbn13(c.rawValue)).find(Boolean);
+    const img=await createImageBitmap(file,{imageOrientation:'from-image'}), codes=await loadDetector().then(d=>d.detect(img)).catch(()=>[]), n=codes.map(c=>codeOf(c.rawValue)).find(Boolean);
     if(!$('scanDlg').open) return;
     if(!n){await readNumber([[img,2400],[img,3400]]);return}
     scanLast=''; await gotIsbn(n);
@@ -840,8 +900,18 @@ async function lookupCover(n){
   if($('isbn').value.replace(/[^0-9X]/gi,'')!==n){$('coverMsg').textContent='';return}
   setCover(c); coverAuto=!!c; $('coverMsg').textContent=c?'Cover gefunden. Bitte kurz prüfen.':'Kein Cover gefunden. Du kannst es fotografieren.';
 }
+async function lookupJournal(){
+  const n=issnOf($('isbn').value), session=formSession;
+  if(!n){$('msg').textContent='Bitte eine gültige ISSN mit 8 Stellen eingeben, z. B. 0038-7452.';return}
+  $('isbn').value=n; $('msg').textContent='Suche …'; const t=await findJournal(n);
+  if(session!==formSession||!$('dlg').open||$('isbn').value!==n) return;
+  if(t&&(!$('title').value.trim()||NO_TITLE.test($('title').value))) $('title').value=t;
+  $('msg').textContent=t?'Gefunden. Bitte kurz prüfen und das Heft eintragen.':'Nichts gefunden (oder keine Verbindung). Bitte selbst eintippen.';
+}
 async function lookup(){
+  if(kind==='mag') return lookupJournal();
   const n=$('isbn').value.replace(/[^0-9X]/gi,''), target=editing;
+  if(kind==='deck'&&n.length===13&&!isbn13(n)){$('msg').textContent='Das ist keine ISBN, deshalb gibt es dazu keine Titelsuche.';return}
   if(n.length!==10&&n.length!==13){$('msg').textContent='Bitte eine ISBN mit 10 oder 13 Stellen eingeben.';return}
   $('msg').textContent='Suche …'; const session=formSession, coverDone=lookupCover(n), blurbDone=lookupBlurb(n);
   const r=await findBook(n);
@@ -940,11 +1010,11 @@ function setReceiving(on){
 }
 async function takePhoto(blob){
   const open_=$('dlg').open;
-  if(open_&&kind==='book'&&cover&&!coverAuto){await put(editing||newId(),{...record(),title:$('title').value.trim()||'Neues Buch'}); $('dlg').close()}
+  if(open_&&kind!=='exam'&&cover&&!coverAuto){await put(editing||newId(),{...record(),title:$('title').value.trim()||LISTS[kind].fresh}); $('dlg').close()}
   if(!$('dlg').open) openForm(null);
   if(kind==='exam'){await addPhoto(blob); showPages()}
   else{setCover(await thumb(blob)); coverFull=blob}
-  if(!$('title').value.trim()) $('title').value=(kind==='exam'?'Arbeit vom ':'Buch vom ')+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+  if(!$('title').value.trim()) $('title').value=(kind==='exam'?'Arbeit vom ':LISTS[kind].one+' vom ')+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   const id=editing||newId(); await put(id,record()); editing=id; $('del').hidden=false; formStart=formState();
   $('msg').textContent='Foto vom Handy gespeichert.';
 }
@@ -1009,6 +1079,67 @@ function loadOcr(){
     return Tesseract.createWorker('deu',1,{logger:m=>{if(m.status==='recognizing text')ocrSay('Erkenne Text … '+Math.round(m.progress*100)+' %')}});
   })().catch(e=>{ocrWorker=null;throw e});
 }
+/* Führungspunkte („Kapitel 1 ........ 12“) entfernen, sie stören das Lesen */
+function dropLeaders(c){
+  const x=c.getContext('2d',{willReadFrequently:true}), w=c.width, h=c.height, d=x.getImageData(0,0,w,h), p=d.data;
+  const big=Math.max(5,Math.round(Math.max(w,h)*.0035)), seen=new Uint8Array(w*h), dots=[], stack=[];
+  for(let i=0;i<w*h;i++){
+    if(seen[i]||p[4*i]>150) continue;
+    let x0=w,x1=0,y0=h,y1=0; const px=[]; stack.push(i); seen[i]=1;
+    while(stack.length){
+      const j=stack.pop(), X=j%w, Y=(j-X)/w; if(px.length<=big*big) px.push(j);
+      if(X<x0)x0=X; if(X>x1)x1=X; if(Y<y0)y0=Y; if(Y>y1)y1=Y;
+      for(const n of [X>0?j-1:-1,X<w-1?j+1:-1,j-w,j+w]) if(n>=0&&n<w*h&&!seen[n]&&p[4*n]<=150){seen[n]=1;stack.push(n)}
+    }
+    const a=x1-x0+1,b=y1-y0+1;
+    if(a<=big&&b<=big&&a>1&&b>1&&a<b*2.2&&b<a*2.2&&px.length>=.6*a*b) dots.push({x:(x0+x1)/2,y:(y0+y1)/2,x0,x1,y0,y1});
+  }
+  /* nur lange, gleichmäßige Punktreihen löschen, keine Satzzeichen */
+  dots.sort((a,b)=>a.x-b.x); const rows=[];
+  for(const q of dots){
+    let hit=null; for(const r of rows){const l=r[r.length-1]; if(q.x-l.x<=big*4&&Math.abs(q.y-l.y)<=Math.max(2,big*.3)&&(!hit||l.x>hit[hit.length-1].x)) hit=r}
+    hit?hit.push(q):rows.push([q]);
+    if(rows.length>400) for(let i=rows.length-1;i>=0;i--) if(rows[i].length<6&&q.x-rows[i][rows[i].length-1].x>big*4) rows.splice(i,1);
+  }
+  x.setTransform(1,0,0,1,0,0); x.fillStyle='#fff'; for(const r of rows) if(r.length>=6) for(const q of r) x.fillRect(q.x0-2,q.y0-2,q.x1-q.x0+5,q.y1-q.y0+5);
+  return c;
+}
+/* Zeilen ordnen: einzeln stehende Seitenzahlen wieder an ihre Überschrift hängen */
+function joinLines(lines){
+  const L=lines.map(l=>({t:l.text.replace(/\s+/g,' ').trim(),b:l.bbox,c:l.confidence})).filter(l=>l.t&&(l.c>=45||/\d/.test(l.t)&&l.c>=30)&&/[\p{L}\d]/u.test(l.t));
+  const num=l=>/^[\s.,…·:_-]*(\d{1,4}|[ivxlc]{1,6})[\s.,]*$/i.test(l.t), gone=new Set();
+  for(const n of L) if(num(n)){
+    let best=null;
+    for(const l of L){
+      if(l===n||num(l)||l.page||l.b.x0>=n.b.x0||/\D\s\d{1,4}$/.test(l.t)) continue;
+      const over=Math.min(l.b.y1,n.b.y1)-Math.max(l.b.y0,n.b.y0);
+      if(over>.4*Math.min(l.b.y1-l.b.y0,n.b.y1-n.b.y0)&&(!best||l.b.x1>best.b.x1)) best=l;
+    }
+    if(best&&!best.page){best.page=n.t.replace(/[^\divxlc]/gi,'');gone.add(n)}
+  }
+  const many=gone.size>=4; /* übrige lose Zahlen sind dann Störungen */
+  return L.filter(l=>!gone.has(l)&&!(many&&num(l))).map(l=>(l.t.replace(/[\s.…·_]{3,}(?=\d+$)/,' ')+(l.page?' '+l.page:''))).join('\n');
+}
+async function pageText(worker,img){
+  const set=(mode,chars='')=>worker.setParameters({tessedit_pageseg_mode:mode,tessedit_char_whitelist:chars});
+  const c=dropLeaders(straighten(grayPage(img,3000)));
+  try{
+    await set('3'); let lines=(await worker.recognize(c)).data.lines;
+    /* Seitenzahlen am rechten Rand gehen beim ersten Lesen oft verloren: dort noch einmal nur Ziffern suchen */
+    const text=lines.filter(l=>l.confidence>=60&&/\p{L}{3}/u.test(l.text)), open=text.filter(l=>!/\d[\s.,]*$/.test(l.text));
+    if(open.length>=4&&open.length>=text.length*.4){
+      const right=open.map(l=>l.bbox.x1).sort((a,b)=>a-b), from=Math.min(c.width-40,Math.round(right[Math.floor(right.length*.5)])), s=document.createElement('canvas');
+      s.width=c.width-from; s.height=c.height; const g=s.getContext('2d'); g.drawImage(c,-from,0);
+      /* lange Überschriften, die in den Streifen ragen, ausblenden */
+      g.fillStyle='#fff'; for(const l of text) if(l.bbox.x1>from) g.fillRect(0,l.bbox.y0-6,l.bbox.x1-from+6,l.bbox.y1-l.bbox.y0+12);
+      await set('11','0123456789');
+      const nums=(await worker.recognize(s)).data.words.filter(n=>n.confidence>=55&&/^\d{1,4}$/.test(n.text.trim())).map(n=>({text:n.text,confidence:n.confidence,bbox:{x0:n.bbox.x0+from,x1:n.bbox.x1+from,y0:n.bbox.y0,y1:n.bbox.y1}})).sort((a,b)=>a.bbox.x0-b.bbox.x0);
+      const H=text.map(l=>l.bbox.y1-l.bbox.y0).sort((a,b)=>a-b)[text.length>>1];
+      lines=lines.filter(l=>/\p{L}/u.test(l.text)).concat(nums.filter(n=>n.bbox.y1-n.bbox.y0>H*.35&&n.bbox.y1-n.bbox.y0<H*1.5));
+    }
+    return joinLines(lines);
+  }finally{await set('6')}
+}
 async function readText(files){
   if(!files.length) return;
   if(ocrBusy){ocrSay('Bitte warten, die letzte Seite wird noch gelesen.');return}
@@ -1016,7 +1147,7 @@ async function readText(files){
   try{
     const worker=await loadOcr();
     for(const f of files){
-      const text=(await worker.recognize(await shrink(f,2400))).data.text.trim();
+      const img=await createImageBitmap(f,{imageOrientation:'from-image'}), text=(await pageText(worker,img)).trim(); img.close();
       if(session!==formSession||!$('dlg').open) return;
       if(text) $('contents').value=($('contents').value.trim()+'\n\n'+text).trim();
     }
@@ -1024,7 +1155,7 @@ async function readText(files){
   }catch{ocrSay('Texterkennung nicht möglich. Beim ersten Mal ist Internet nötig.')}
   finally{ocrBusy=false}
 }
-$('ocrShoot').onclick=()=>$('ocrCam').click();
+$('ocrShoot').onclick=()=>snap('ocrCam');
 $('ocrPick').onclick=()=>$('ocrFile').click();
 for(const inp of [$('ocrCam'),$('ocrFile')]) inp.onchange=()=>{const files=[...inp.files];inp.value='';readText(files)};
 
@@ -1044,7 +1175,7 @@ function parseCsv(t){
 }
 $('exp').onclick=async()=>{
   const data='\uFEFF'+[HEAD,...[...books.values()].map(b=>[...F,'cover'].map(k=>b[k]))].map(r=>r.map(cell).join(';')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='buecher.csv';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=LISTS[kind].file;a.click();
 };
 $('impBtn').onclick=()=>{if(ready)$('imp').click()};
 $('imp').onchange=async()=>{
@@ -1054,18 +1185,18 @@ $('imp').onchange=async()=>{
     const [head,...rows]=parseCsv(await file.text());
     const idx=HEAD.map(h=>head.findIndex(x=>x.trim().toLowerCase()===h.toLowerCase()));
     if(idx[0]<0){$('info').textContent='Spalte „Titel“ fehlt in der Datei.';return}
-    const sig=b=>[b.title,b.author,b.isbn].join('|').toLowerCase();
+    const sig=b=>[b.title,b.author,b.isbn,b.issue].join('|').toLowerCase();
     const seen=new Set([...books.values()].map(sig));
     for(const r of rows){
-      const b={added:Date.now(),type:'book'};
+      const b={added:Date.now(),type:kind};
       F.forEach((k,i)=>b[k]=idx[i]<0?'':String(r[idx[i]]||'').replace(/^'(?=[=+\-@])/,'').trim());
       const pic=String(r[idx[F.length]]||''); b.cover=isPic(pic)?pic:'';
-      if(!b.status||b.status==='__new')b.status=baseStatus('Ungelesen');
+      if((!b.status&&kind!=='deck')||b.status==='__new')b.status=baseStatus('Ungelesen');
       if(!b.title||seen.has(sig(b))){skip++;continue}
       await put(newId(),b); seen.add(sig(b)); n++;
     }
     $('info').textContent=n+' eingelesen, '+skip+' übersprungen (doppelt oder ohne Titel).';
-  }catch{$('info').textContent='Einlesen abgebrochen nach '+n+' Büchern.'}
+  }catch{$('info').textContent='Einlesen abgebrochen nach '+n+' Einträgen.'}
   finally{$('imp').value=''}
 };
 
