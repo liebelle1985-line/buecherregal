@@ -35,6 +35,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <div class="row" id="manyRow" hidden><button id="sendMany" type="button">Mehrere Bilder aus der Galerie senden</button></div>
 <input id="manyFile" type="file" accept="image/*" multiple hidden>
 <div id="gMsg" role="status"></div>
+<div class="row b"><button id="multiScan" type="button">ISBN scannen (mehrere nacheinander)</button></div>
 <input id="q" type="search" placeholder="Titel, Autor, Genre, Standort, ISBN suchen">
 <div class="row">
 <select class="b" id="filter" aria-label="Filter"><option value="">Alle Bücher</option><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option>Arbeitsbuch</option><option>PocketTeacher</option><option value="lent">Verliehen</option></select>
@@ -64,8 +65,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label>Titel *<input id="title" required></label>
 <label class="b">Autor<input id="author" placeholder="Nachname, Vorname"></label>
 <label class="b">ISBN<input id="isbn" inputmode="numeric"></label>
-<div class="row b" id="scanRow" hidden><button id="scan" type="button">Barcode fotografieren</button></div>
-<input id="photo" type="file" accept="image/*" capture="environment" hidden>
+<div class="row b"><button id="scan" type="button">Barcode scannen</button></div>
 <div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div>
 <label class="b">Genre<input id="genre" list="genres" autocomplete="off"><datalist id="genres"></datalist></label>
 <label class="b">Standort<input id="place" list="places" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"><datalist id="places"></datalist></label>
@@ -87,6 +87,16 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="scanDlg">
+<style>#scanBox{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}#scanVid{display:block;width:100%;height:min(38vh,320px);object-fit:cover}#scanBox::after{content:'';position:absolute;inset:28% 12%;border:3px solid #fff;border-radius:10px;opacity:.8}#scanBox.hit::after{border-color:#3ddc84;opacity:1}#scanMsg{margin:8px 0;min-height:1.45em}#scanList{list-style:none;margin:8px 0 0;padding:0}#scanList li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#scanList span{flex:1;min-width:0;overflow-wrap:anywhere}#scanList small{display:block;color:var(--mut)}</style>
+<strong id="scanHead"></strong>
+<div id="scanBox"><video id="scanVid" muted playsinline></video></div>
+<div id="scanMsg" role="status"></div>
+<label id="scanPlaceRow">Standort für alle (freiwillig)<input id="scanPlace" list="places" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"></label>
+<div class="row"><button id="torch" type="button" aria-pressed="false" hidden>Licht</button><button id="scanPhoto" type="button">Foto statt Kamera</button><button id="scanEnd" class="pri" type="button">Fertig</button></div>
+<input id="photo" type="file" accept="image/*" capture="environment" hidden>
+<ul id="scanList"></ul>
+</dialog>
 </main>
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
@@ -273,23 +283,121 @@ $('del').onclick=async()=>{
   catch{$('msg').textContent='Löschen hat nicht geklappt.'}
 };
 
-/* Barcode aus Foto, nur wo der Browser das kann */
-if('BarcodeDetector' in window){
-  $('scanRow').hidden=false;
-  $('scan').onclick=()=>$('photo').click();
-  $('photo').onchange=async()=>{
-    const file=$('photo').files[0]; if(!file) return;
-    try{
-      const codes=await new BarcodeDetector({formats:['ean_13']}).detect(await createImageBitmap(file));
-      const hit=codes.find(c=>/^97[89]/.test(c.rawValue));
-      if(!hit){$('msg').textContent='Kein ISBN-Barcode erkannt. Näher und gerade fotografieren.';return}
-      $('isbn').value=hit.rawValue;
-      const dup=[...books].find(([id,b])=>id!==editing&&b.isbn===hit.rawValue);
-      if(dup) $('msg').textContent='Schon vorhanden: '+dup[1].title; else await lookup();
-    }catch{$('msg').textContent='Barcode-Erkennung nicht möglich. ISBN bitte eintippen.'}
-    finally{$('photo').value=''}
-  };
+/* ISBN-Scanner: ein Buch im Formular oder viele nacheinander */
+/* ISBN-10 und ISBN-13 vergleichbar machen, '' wenn ungültig */
+function isbn13(v){
+  let n=String(v||'').replace(/[^0-9X]/gi,'').toUpperCase();
+  const check=t=>(10-[...t].reduce((s,c,i)=>s+c*(i%2?3:1),0)%10)%10;
+  if(/^\d{9}[\dX]$/.test(n)){n='978'+n.slice(0,9);return n+check(n)}
+  return /^97[89]\d{10}$/.test(n)&&check(n.slice(0,12))==n[12]?n:'';
 }
+const owner=(n,not)=>[...all].find(([id,b])=>id!==not&&!b.deleted&&(b.type||'book')==='book'&&isbn13(b.isbn)===n);
+const NO_TITLE=/^ISBN \d{13}$/;
+let detector=null, scanMode='', scanRun=0, scanStream=null, scanSeen=new Set(), scanLast='', scanCount=0, hitTimer=null;
+const scanSay=t=>$('scanMsg').textContent=t;
+function loadDetector(){
+  return detector??=(async()=>{
+    if('BarcodeDetector' in window){
+      try{if((await BarcodeDetector.getSupportedFormats()).includes('ean_13')) return new BarcodeDetector({formats:['ean_13']})}catch{}
+    }
+    /* Browser ohne eigene Erkennung, z. B. Chrome unter Windows */
+    if(!window.BarcodeDetectionAPI) await new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js';t.onload=ok;t.onerror=()=>{t.remove();no(new Error('nicht geladen'))};document.head.append(t)});
+    await BarcodeDetectionAPI.prepareZXingModule({overrides:{locateFile:f=>'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/reader/'+f},fireImmediately:true});
+    return new BarcodeDetectionAPI.BarcodeDetector({formats:['ean_13']});
+  })().catch(e=>{detector=null;throw e});
+}
+function stopCamera(){
+  scanRun++; scanStream?.getTracks().forEach(t=>t.stop()); scanStream=null; $('scanVid').srcObject=null;
+  $('torch').hidden=true; $('torch').setAttribute('aria-pressed','false');
+}
+async function startCamera(){
+  stopCamera(); const run=scanRun; scanSay('Kamera startet …');
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}})}
+  catch(e){
+    if(run===scanRun) scanSay(e.name==='NotAllowedError'?'Die Kamera ist für diese Seite gesperrt. Bitte in den Browser-Einstellungen erlauben oder „Foto statt Kamera“ nehmen.':'Keine Kamera verfügbar. Du kannst „Foto statt Kamera“ nehmen.');
+    return;
+  }
+  if(run!==scanRun){stream.getTracks().forEach(t=>t.stop());return}
+  scanStream=stream; $('scanVid').srcObject=stream; $('scanVid').play().catch(()=>{});
+  $('torch').hidden=!stream.getVideoTracks()[0].getCapabilities?.().torch;
+  let d; try{d=await loadDetector()}catch{if(run===scanRun)scanSay('Der Scanner konnte nicht geladen werden. Beim ersten Mal ist Internet nötig.');return}
+  if(run!==scanRun) return;
+  scanSay('Barcode auf der Buchrückseite in den Rahmen halten.');
+  let before='', empty=0;
+  while(run===scanRun){
+    let codes=[]; try{if($('scanVid').readyState>1) codes=await d.detect($('scanVid'))}catch{}
+    if(run!==scanRun) return;
+    const n=codes.map(c=>isbn13(c.rawValue)).find(Boolean)||'';
+    /* erst zählen, wenn zweimal hintereinander dasselbe gelesen wurde */
+    if(n&&n===before) await gotIsbn(n);
+    else if(!n&&codes.length) scanSay('Das ist kein ISBN-Barcode. Bitte den Code nehmen, der mit 978 oder 979 beginnt.');
+    empty=n?0:empty+1; if(empty>8) scanLast=''; /* Buch ist aus dem Bild */
+    before=n; await new Promise(ok=>setTimeout(ok,120));
+  }
+}
+async function gotIsbn(n){
+  if(n===scanLast) return; scanLast=n;
+  navigator.vibrate?.(80); $('scanBox').classList.add('hit'); clearTimeout(hitTimer); hitTimer=setTimeout(()=>$('scanBox').classList.remove('hit'),700);
+  if(scanMode==='one'){
+    $('scanDlg').close(); $('isbn').value=n;
+    const dup=owner(n,editing);
+    if(dup) $('msg').textContent='Schon vorhanden: '+dup[1].title; else await lookup();
+    return;
+  }
+  if(scanSeen.has(n)){scanSay('Schon gescannt. Nächstes Buch bitte.');return}
+  const dup=owner(n);
+  if(dup){scanSeen.add(n);scanRow(dup[1].title,'Schon vorhanden, nicht noch einmal angelegt');scanSay('Schon vorhanden: '+dup[1].title);return}
+  await addScanned(n);
+}
+function scanRow(title,info){
+  const li=document.createElement('li'), box=document.createElement('span'), b=document.createElement('b'), m=document.createElement('small');
+  b.textContent=title; m.textContent=info; box.append(b,m); li.append(box); $('scanList').prepend(li);
+  return {li,b,m};
+}
+async function addScanned(n){
+  /* sofort speichern, Titel und Autor danach ergänzen */
+  const id=newId(), b={added:Date.now(),type:'book',cover:''};
+  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:'ISBN '+n,isbn:n,status:'Ungelesen',place:$('scanPlace').value.trim()});
+  try{await put(id,b)}catch{scanLast='';scanSay('Speichern hat nicht geklappt. Bitte noch einmal scannen.');return}
+  scanSeen.add(n); scanCount++; scanTitle();
+  const row=scanRow('ISBN '+n,'Suche Titel …'), undo=document.createElement('button');
+  undo.type='button'; undo.textContent='Entfernen';
+  undo.onclick=async()=>{undo.disabled=true;try{await remove(id);row.li.remove();scanSeen.delete(n);scanCount--;scanTitle()}catch{undo.disabled=false}};
+  row.li.append(undo); scanSay('Erfasst. Nächstes Buch bitte.');
+  findBook(n).then(async r=>{
+    const now=all.get(id); if(!now||now.deleted) return;
+    if(!r){row.m.textContent='Titel nicht gefunden. Bitte später im Buch eintragen.';return}
+    if(now.title===b.title) await put(id,{...now,title:r.title,author:now.author||r.author||''});
+    row.b.textContent=all.get(id).title; row.m.textContent=all.get(id).author||'Autor nicht gefunden';
+  }).catch(()=>{row.m.textContent='Titel konnte nicht gespeichert werden.'});
+}
+const scanTitle=()=>$('scanHead').textContent=scanMode==='one'?'Barcode scannen':'Bücher scannen'+(scanCount?' · '+scanCount+' erfasst':'');
+function openScanner(mode){
+  scanMode=mode; scanSeen=new Set(); scanLast=''; scanCount=0; $('scanList').replaceChildren(); scanTitle();
+  $('scanPlaceRow').hidden=mode==='one'; $('scanEnd').textContent=mode==='one'?'Abbrechen':'Fertig';
+  $('scanDlg').showModal(); startCamera();
+}
+$('scan').onclick=()=>openScanner('one');
+$('multiScan').onclick=()=>{if(ready)openScanner('many')};
+$('scanEnd').onclick=()=>$('scanDlg').close();
+$('scanDlg').addEventListener('close',stopCamera);
+document.addEventListener('visibilitychange',()=>{if(!$('scanDlg').open)return;if(document.hidden)stopCamera();else startCamera()});
+$('torch').onclick=async()=>{
+  const on=$('torch').getAttribute('aria-pressed')!=='true';
+  try{await scanStream.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]});$('torch').setAttribute('aria-pressed',on)}catch{}
+};
+$('scanPhoto').onclick=()=>$('photo').click();
+$('photo').onchange=async()=>{
+  const file=$('photo').files[0]; $('photo').value=''; if(!file) return;
+  scanSay('Lese Foto …');
+  try{
+    const codes=await (await loadDetector()).detect(await createImageBitmap(file)), n=codes.map(c=>isbn13(c.rawValue)).find(Boolean);
+    if(!$('scanDlg').open) return;
+    if(!n){scanSay('Kein ISBN-Barcode erkannt. Näher und gerade fotografieren.');return}
+    scanLast=''; await gotIsbn(n);
+  }catch{scanSay('Das Foto konnte nicht gelesen werden.')}
+};
 
 /* Buchdaten zur ISBN: zuerst lobid (deutsche Bibliotheken), dann Open Library */
 const getJson=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);return r.json()};
@@ -303,16 +411,18 @@ async function fromOpenLibrary(n){
   const d=(await getJson('https://openlibrary.org/search.json?fields=title,author_name&limit=1&isbn='+n)).docs?.[0];
   return d?{title:d.title,author:d.author_name?.join('; ')||''}:null;
 }
+async function findBook(n){
+  for(const source of [fromLobid,fromOpenLibrary]){try{const r=await source(n);if(r?.title)return r}catch{}}
+  return null;
+}
 async function lookup(){
   const n=$('isbn').value.replace(/[^0-9X]/gi,''), target=editing;
   if(n.length!==10&&n.length!==13){$('msg').textContent='Bitte eine ISBN mit 10 oder 13 Stellen eingeben.';return}
   $('msg').textContent='Suche …';
-  for(const source of [fromLobid,fromOpenLibrary]){
-    let r=null; try{r=await source(n)}catch{}
-    if(editing!==target||$('isbn').value.replace(/[^0-9X]/gi,'')!==n||!$('dlg').open) return;
-    if(r){for(const k of ['title','author']) if(!$(k).value.trim()) $(k).value=r[k]||'';
-      $('msg').textContent='Gefunden. Bitte kurz prüfen.';return}
-  }
+  const r=await findBook(n);
+  if(editing!==target||$('isbn').value.replace(/[^0-9X]/gi,'')!==n||!$('dlg').open) return;
+  if(r){for(const k of ['title','author']) if(!$(k).value.trim()||NO_TITLE.test($(k).value)) $(k).value=r[k]||'';
+    $('msg').textContent='Gefunden. Bitte kurz prüfen.';return}
   $('msg').textContent='Nichts gefunden (oder keine Verbindung). Bitte selbst eintippen.';
 }
 $('lookup').onclick=lookup;
