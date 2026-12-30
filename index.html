@@ -43,7 +43,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 </div>
 <div class="row b"><button id="authorsBtn" type="button">Autorenliste</button><button id="authorClear" class="pri" type="button" hidden></button></div>
 
-<style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-contents{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
+<style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-noblurb{width:30px;border-radius:50%;border:2px solid var(--mut);color:var(--mut);font-size:1rem}#list .m-contents{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
 <ul id="list"></ul>
 <div id="empty" hidden></div>
 <div class="row b"><button id="exp" type="button">Als CSV sichern</button><button id="impBtn" type="button">CSV einlesen</button></div>
@@ -88,6 +88,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label class="e">Datum<input id="date" type="date"></label>
 <label class="e">Note<input id="grade"></label>
 <label>Notiz<textarea id="note" rows="4"></textarea></label>
+<label class="b" style="display:flex;align-items:center;gap:10px;font-size:.95rem;color:var(--ink)"><input id="noblurbBox" type="checkbox" style="width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)"><span style="width:auto;margin:0">Kein Klappentext vorhanden (schon gesucht)</span></label><input id="noblurb" type="hidden">
 <label class="b">Inhaltsverzeichnis / Stichwörter<textarea id="contents" rows="6"></textarea></label>
 <div class="row b"><button id="ocrShoot" type="button">Seite fotografieren</button><button id="ocrPick" type="button">Bild auswählen</button></div>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
@@ -163,8 +164,8 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 const $=id=>document.getElementById(id);
-const F=['title','author','isbn','genre','place','status','lent','note','contents'];
-const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Cover'];
+const F=['title','author','isbn','genre','place','status','lent','note','contents','noblurb'];
+const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Kein Klappentext','Cover'];
 const FIELDS=[...F,'topic','klasse','year','date','grade'];
 let kind='book', pages=[], vi=0;
 let cover='', coverAuto=false, coverFull=null, books=new Map(), editing=null, armed=false, ready=false;
@@ -328,8 +329,8 @@ $('renOk').onclick=async()=>{
 };
 function refreshLists(){
   const now=$('filter').value, list=statuses();
-  $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'));
-  $('filter').value=list.includes(now)||now==='lent'?now:'';
+  $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'),opt('Klappentext fehlt noch','__todo'));
+  $('filter').value=list.includes(now)||now==='lent'||now==='__todo'?now:'';
 }
 /* Autorenliste: mehrere Autoren sind mit ; getrennt, „Max Muster“ und „Muster, Max“ gelten als derselbe */
 const authorsOf=b=>String(b.author||'').split(';').map(a=>a.trim()).filter(Boolean);
@@ -367,7 +368,7 @@ $('authorClear').onclick=()=>setAuthor(null);
 function render(){
   refreshLists();
   const q=$('q').value.trim().toLowerCase(), f=$('filter').value, s=$('sort').value;
-  const rows=[...books].filter(([,b])=>(kind==='exam'||((!f||(f==='lent'?b.lent:b.status===f))&&(!authorPick||authorKeys(b).includes(authorPick.key))))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
+  const rows=[...books].filter(([,b])=>(kind==='exam'||((!f||(f==='lent'?b.lent:f==='__todo'?!String(b.note||'').trim()&&!b.noblurb:b.status===f))&&(!authorPick||authorKeys(b).includes(authorPick.key))))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
   rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de'));
   shownIds=rows.map(([id])=>id);
   $('list').replaceChildren(...rows.map(([id,b])=>{
@@ -379,7 +380,7 @@ function render(){
     box.append(t,m); btn.append(pic,box);
     /* Symbole: Notiz und Inhaltsverzeichnis/Stichwörter vorhanden */
     const marks=document.createElement('em');
-    for(const [k,sign,name] of [['note','✎','Notiz vorhanden'],['contents','A–Z','Inhaltsverzeichnis oder Stichwörter vorhanden']]) if(String(b[k]||'').trim()){
+    for(const [k,sign,name] of [['note','✎','Notiz vorhanden'],['noblurb','✕','Kein Klappentext vorhanden, schon gesucht'],['contents','A–Z','Inhaltsverzeichnis oder Stichwörter vorhanden']]) if(String(b[k]||'').trim()){
       const i=document.createElement('abbr'); i.textContent=sign; i.title=name; i.setAttribute('role','img'); i.setAttribute('aria-label',name); i.className='m-'+k; marks.append(i);
     }
     if(marks.firstChild) btn.append(marks);
@@ -403,6 +404,7 @@ function openForm(id,values){
   $('del').hidden=!id; $('del').textContent='Löschen'; $('msg').textContent='';
   const at=shownIds.indexOf(id);
   $('prevBook').hidden=$('nextBook').hidden=!id; $('prevBook').disabled=at<1; $('nextBook').disabled=at<0||at>shownIds.length-2;
+  $('noblurbBox').checked=!!$('noblurb').value;
   formStart=formState();
   if(!$('dlg').open) $('dlg').showModal();
   $('dlg').scrollTop=0;
@@ -434,6 +436,9 @@ $('dlg').addEventListener('pointerdown',e=>{downBeside=beside(e)});
 $('dlg').addEventListener('click',e=>{if(downBeside&&beside(e))leaveForm(()=>$('dlg').close());downBeside=false});
 $('dlg').addEventListener('cancel',e=>{if(e.target!==$('dlg'))return;e.preventDefault();leaveForm(()=>$('dlg').close())});
 $('add').onclick=()=>openForm(null);
+/* Kreuz „kein Klappentext“: als Zeichen gespeichert, damit es auch in CSV und Suche steht */
+const setNoBlurb=on=>{$('noblurb').value=on?'✕':'';$('noblurbBox').checked=on};
+$('noblurbBox').onchange=()=>setNoBlurb($('noblurbBox').checked);
 $('cancel').onclick=()=>$('dlg').close();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
 
@@ -726,7 +731,7 @@ async function addScanned(n){
   }).catch(()=>{});
   google(n).then(async g=>{
     const now=all.get(id); if(!g?.blurb||!now||now.deleted) return;
-    await put(id,{...now,note:withBlurb(now.note,g.blurb)}); row.box.append(Object.assign(document.createElement('small'),{textContent:'Klappentext in der Notiz'}));
+    await put(id,{...now,note:withBlurb(now.note,g.blurb),noblurb:''}); row.box.append(Object.assign(document.createElement('small'),{textContent:'Klappentext in der Notiz'}));
   }).catch(()=>{});
   findBook(n).then(async r=>{
     const now=all.get(id); if(!now||now.deleted) return;
@@ -800,7 +805,7 @@ async function lookupBlurb(n){
   const session=formSession; let t;
   try{const b=(await google(n))?.blurb;t=b?'Klappentext steht in der Notiz.':'Kein Klappentext gefunden.';
     if(session!==formSession||!$('dlg').open||$('isbn').value.replace(/[^0-9X]/gi,'')!==n) return '';
-    $('note').value=withBlurb($('note').value,b);
+    $('note').value=withBlurb($('note').value,b); if(b) setNoBlurb(false);
   }catch(e){t=bookKey()?'Kein Klappentext: '+keyTrouble(e):'Klappentext fehlt: Bitte auf der Startseite „Klappentexte einrichten“.'}
   return t;
 }
