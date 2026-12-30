@@ -56,7 +56,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <button id="add" class="pri" type="button" disabled>+ Buch</button>
 <dialog id="dlg">
 <form id="form">
-<strong id="head">Neues Buch</strong>
+<div style="display:flex;align-items:center;gap:8px"><strong id="head" style="flex:1">Neues Buch</strong><button id="prevBook" type="button" aria-label="Voriger Eintrag" title="Voriger Eintrag (Pfeil links)">‹</button><button id="nextBook" type="button" aria-label="Nächster Eintrag" title="Nächster Eintrag (Pfeil rechts)">›</button></div>
 <img class="b" id="preview" alt="Cover" hidden>
 <div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="pickCover" type="button">Cover hinzufügen</button></div>
 <div class="row b"><button id="cropBtn" type="button" style="min-width:max-content" hidden>Zuschneiden</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
@@ -92,6 +92,12 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="askDlg">
+<strong>Änderungen speichern?</strong>
+<div style="margin-top:8px">Du hast in diesem Eintrag etwas geändert.</div>
+<div class="row"><button id="askSave" class="pri" type="button">Speichern</button><button id="askDrop" type="button">Verwerfen</button></div>
+<div class="row"><button id="askBack" type="button">Weiter bearbeiten</button></div>
+</dialog>
 <dialog id="authorsDlg">
 <style>#authorsList{list-style:none;margin:8px 0;padding:0;max-height:56vh;overflow:auto}#authorsList button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;margin-bottom:6px}#authorsList span{min-width:0;overflow-wrap:anywhere}#authorsList small{color:var(--mut);flex:none}#authorsList .abc{font-weight:600;color:var(--acc);margin:10px 0 4px}</style>
 <strong id="authorsHead"></strong>
@@ -282,7 +288,7 @@ function refreshLists(){
 const authorsOf=b=>String(b.author||'').split(';').map(a=>a.trim()).filter(Boolean);
 const authorKey=a=>(a.includes(',')?a:surnameFirst(a)).toLowerCase().replace(/\s+/g,' ').replace(/ ?, ?/,', ');
 const authorKeys=b=>{const k=authorsOf(b).map(authorKey);return k.length?uniq(k):['']};
-let authorPick=null;
+let authorPick=null, shownIds=[];
 function authorIndex(){
   const m=new Map();
   for(const b of books.values()){
@@ -316,6 +322,7 @@ function render(){
   const q=$('q').value.trim().toLowerCase(), f=$('filter').value, s=$('sort').value;
   const rows=[...books].filter(([,b])=>(kind==='exam'||((!f||(f==='lent'?b.lent:b.status===f))&&(!authorPick||authorKeys(b).includes(authorPick.key))))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
   rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de'));
+  shownIds=rows.map(([id])=>id);
   $('list').replaceChildren(...rows.map(([id,b])=>{
     const pic=document.createElement(isPic(b.cover)?'img':'i'), box=document.createElement('span');
     if(isPic(b.cover)){pic.src=b.cover;pic.alt=''}
@@ -340,8 +347,38 @@ function openForm(id,values){
   setCover(b.cover); $('coverMsg').textContent='';
   $('head').textContent=(id?'Bearbeiten: ':'Neu: ')+(kind==='exam'?'Klassenarbeit':'Buch');
   $('del').hidden=!id; $('del').textContent='Löschen'; $('msg').textContent='';
-  $('dlg').showModal();
+  const at=shownIds.indexOf(id);
+  $('prevBook').hidden=$('nextBook').hidden=!id; $('prevBook').disabled=at<1; $('nextBook').disabled=at<0||at>shownIds.length-2;
+  formStart=formState();
+  if(!$('dlg').open) $('dlg').showModal();
+  $('dlg').scrollTop=0;
 }
+/* Verlassen des Formulars: bei Änderungen erst fragen */
+let formStart='', askThen=null;
+const formState=()=>JSON.stringify([FIELDS.map(k=>$(k).value),Object.values(NEW).map(([i])=>$(i).value),cover,pages]);
+function leaveForm(then){
+  if(formState()===formStart){then();return}
+  askThen=then; if(!$('askDlg').open) $('askDlg').showModal();
+}
+$('askSave').onclick=async()=>{$('askDlg').close();if(await saveForm())askThen()};
+$('askDrop').onclick=()=>{$('askDlg').close();askThen()};
+$('askBack').onclick=()=>$('askDlg').close();
+function turn(step){
+  const at=shownIds.indexOf(editing), to=at<0?undefined:shownIds[at+step];
+  if(editing&&to) leaveForm(()=>{if(books.has(to))openForm(to)});
+}
+$('prevBook').onclick=()=>turn(-1); $('nextBook').onclick=()=>turn(1);
+document.addEventListener('keydown',e=>{
+  const step={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(!step||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!$('dlg').open||document.querySelector('dialog[open]:not(#dlg)')||e.target.closest?.('input,textarea,select')) return;
+  e.preventDefault(); turn(step);
+});
+/* Klick neben das Fenster schließt es, aber nur wenn er auch dort begonnen hat */
+const beside=e=>{const b=$('dlg').getBoundingClientRect();return e.target===$('dlg')&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)};
+let downBeside=false;
+$('dlg').addEventListener('pointerdown',e=>{downBeside=beside(e)});
+$('dlg').addEventListener('click',e=>{if(downBeside&&beside(e))leaveForm(()=>$('dlg').close());downBeside=false});
+$('dlg').addEventListener('cancel',e=>{if(e.target!==$('dlg'))return;e.preventDefault();leaveForm(()=>$('dlg').close())});
 $('add').onclick=()=>openForm(null);
 $('cancel').onclick=()=>$('dlg').close();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
@@ -353,13 +390,13 @@ function record(){
   if(kind==='exam') b.photos=[...pages]; else b.cover=cover;
   return b;
 }
-$('form').onsubmit=async e=>{
-  e.preventDefault();
+$('form').onsubmit=async e=>{e.preventDefault();if(await saveForm())$('dlg').close()};
+async function saveForm(){
   const b=record();
-  if(!b.title){$('msg').textContent='Bitte einen Titel eingeben.';return}
-  try{await put(editing||newId(),b); $('dlg').close()}
-  catch{$('msg').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.'}
-};
+  if(!b.title){$('msg').textContent='Bitte einen Titel eingeben.';$('title').focus();return false}
+  try{await put(editing||newId(),b);return true}
+  catch{$('msg').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.';return false}
+}
 /* Android beendet die Seite oft, während die Kamera-App offen ist, dann geht das Foto verloren.
    Dort wird deshalb direkt in der Seite fotografiert und das Bild an das jeweilige Eingabefeld gegeben. */
 let camStream=null, camInput='', camRun=0;
@@ -849,7 +886,7 @@ async function takePhoto(blob){
   if(kind==='exam'){await addPhoto(blob); showPages()}
   else{setCover(await thumb(blob)); coverFull=blob}
   if(!$('title').value.trim()) $('title').value=(kind==='exam'?'Arbeit vom ':'Buch vom ')+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-  const id=editing||newId(); await put(id,record()); editing=id; $('del').hidden=false;
+  const id=editing||newId(); await put(id,record()); editing=id; $('del').hidden=false; formStart=formState();
   $('msg').textContent='Foto vom Handy gespeichert.';
 }
 async function poll(){
