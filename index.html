@@ -67,9 +67,10 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row b" id="scanRow" hidden><button id="scan" type="button">Barcode fotografieren</button></div>
 <input id="photo" type="file" accept="image/*" capture="environment" hidden>
 <div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div>
-<label class="b">Genre<input id="genre"></label>
-<label class="b">Standort<input id="place" placeholder="z. B. Wohnzimmer, Regal 2"></label>
-<label class="b">Status<select id="status"><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option>Arbeitsbuch</option><option>PocketTeacher</option></select></label>
+<label class="b">Genre<input id="genre" list="genres" autocomplete="off"><datalist id="genres"></datalist></label>
+<label class="b">Standort<input id="place" list="places" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"><datalist id="places"></datalist></label>
+<label class="b">Status<select id="status"></select></label>
+<label class="b" id="newStatusRow" hidden>Neuer Status<input id="newStatus" placeholder="z. B. Wunschliste"></label>
 <label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
 <label class="e">Thema<input id="topic" placeholder="z. B. Bruchrechnen"></label>
 <label class="e">Klasse<input id="klasse"></label>
@@ -143,7 +144,21 @@ $('coverFile').onchange=async()=>{
   $('coverMsg').textContent='Bild übernommen.';
 };
 
+const BASE_STATUS=['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher'];
+/* Auswahllisten aus den Vorgaben und dem, was schon bei Büchern eingetragen ist */
+const used=k=>[...all.values()].filter(b=>!b.deleted&&(b.type||'book')==='book').map(b=>b[k]).filter(Boolean);
+const uniq=l=>[...new Set(l)];
+const statuses=()=>uniq([...BASE_STATUS,...used('status').sort((a,b)=>a.localeCompare(b,'de'))]);
+const opt=(text,value=text)=>new Option(text,value);
+function refreshLists(){
+  const now=$('filter').value, list=statuses();
+  $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'));
+  $('filter').value=list.includes(now)||now==='lent'?now:'';
+  for(const [id,k] of [['genres','genre'],['places','place']])
+    $(id).replaceChildren(...uniq(used(k)).sort((a,b)=>a.localeCompare(b,'de')).map(x=>opt(x)));
+}
 function render(){
+  refreshLists();
   const q=$('q').value.trim().toLowerCase(), f=$('filter').value, s=$('sort').value;
   const rows=[...books].filter(([,b])=>(kind==='exam'||!f||(f==='lent'?b.lent:b.status===f))&&(!q||FIELDS.some(k=>String(b[k]||'').toLowerCase().includes(q))));
   rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de'));
@@ -165,6 +180,8 @@ function openForm(id,values){
   formSession++; $('ocrMsg').textContent='';
   editing=id; armed=false;
   const b=values||books.get(id)||{status:'Ungelesen'};
+  $('status').replaceChildren(...statuses().map(x=>opt(x)),opt('+ Neuer Status …','__new'));
+  $('newStatus').value=''; $('newStatusRow').hidden=true;
   FIELDS.forEach(k=>$(k).value=b[k]||'');
   pages=[...(b.photos||[])]; showPages();
   setCover(b.cover); $('coverMsg').textContent='';
@@ -173,12 +190,14 @@ function openForm(id,values){
   $('dlg').showModal();
 }
 $('add').onclick=()=>openForm(null);
+$('status').onchange=()=>{$('newStatusRow').hidden=$('status').value!=='__new';if(!$('newStatusRow').hidden)$('newStatus').focus()};
 $('cancel').onclick=()=>$('dlg').close();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
 
 function record(){
   const b={added:books.get(editing)?.added||Date.now(),type:kind};
   FIELDS.forEach(k=>b[k]=$(k).value.trim());
+  if(b.status==='__new') b.status=$('newStatus').value.trim()||'Ungelesen';
   if(kind==='exam') b.photos=[...pages]; else b.cover=cover;
   return b;
 }
@@ -493,7 +512,7 @@ $('imp').onchange=async()=>{
       const b={added:Date.now(),type:'book'};
       F.forEach((k,i)=>b[k]=idx[i]<0?'':String(r[idx[i]]||'').replace(/^'(?=[=+\-@])/,'').trim());
       const pic=String(r[idx[F.length]]||''); b.cover=isPic(pic)?pic:'';
-      if(!['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher'].includes(b.status))b.status='Ungelesen';
+      if(!b.status||b.status==='__new')b.status='Ungelesen';
       if(!b.title||seen.has(sig(b))){skip++;continue}
       await put(newId(),b); seen.add(sig(b)); n++;
     }
