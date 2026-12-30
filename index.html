@@ -32,10 +32,12 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <div class="row" id="gRow" hidden><button id="gSync" type="button">Mit Google Drive synchronisieren</button></div>
 <div class="row" id="phoneRow" hidden><button id="send" type="button">Foto an PC senden</button><button id="recv" type="button" aria-pressed="false">Empfang am PC starten</button></div>
 <input id="sendFile" type="file" accept="image/*" capture="environment" hidden>
+<div class="row" id="manyRow" hidden><button id="sendMany" type="button">Mehrere Bilder aus der Galerie senden</button></div>
+<input id="manyFile" type="file" accept="image/*" multiple hidden>
 <div id="gMsg" role="status"></div>
 <input id="q" type="search" placeholder="Titel, Autor, Genre, Standort, ISBN suchen">
 <div class="row">
-<select class="b" id="filter" aria-label="Filter"><option value="">Alle Bücher</option><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option value="lent">Verliehen</option></select>
+<select class="b" id="filter" aria-label="Filter"><option value="">Alle Bücher</option><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option>Arbeitsbuch</option><option>PocketTeacher</option><option value="lent">Verliehen</option></select>
 <select id="sort" aria-label="Sortierung"><option value="title">Nach Titel</option><option value="author">Nach Autor</option><option value="added">Neueste zuerst</option></select>
 </div>
 
@@ -67,7 +69,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div>
 <label class="b">Genre<input id="genre"></label>
 <label class="b">Standort<input id="place" placeholder="z. B. Wohnzimmer, Regal 2"></label>
-<label class="b">Status<select id="status"><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option></select></label>
+<label class="b">Status<select id="status"><option>Ungelesen</option><option>Lese ich</option><option>Gelesen</option><option>Arbeitsbuch</option><option>PocketTeacher</option></select></label>
 <label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
 <label class="e">Thema<input id="topic" placeholder="z. B. Bruchrechnen"></label>
 <label class="e">Klasse<input id="klasse"></label>
@@ -75,6 +77,10 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label class="e">Datum<input id="date" type="date"></label>
 <label class="e">Note<input id="grade"></label>
 <label>Notiz<textarea id="note" rows="2"></textarea></label>
+<label class="b">Inhaltsverzeichnis / Stichwörter<textarea id="contents" rows="6"></textarea></label>
+<div class="row b"><button id="ocrShoot" type="button">Seite fotografieren</button><button id="ocrPick" type="button">Bild auswählen</button></div>
+<input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
+<div class="b" id="ocrMsg" role="status"></div>
 <div id="msg" role="alert"></div>
 <div class="row"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
 </form>
@@ -85,8 +91,8 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 const $=id=>document.getElementById(id);
-const F=['title','author','isbn','genre','place','status','lent','note'];
-const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Cover'];
+const F=['title','author','isbn','genre','place','status','lent','note','contents'];
+const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Cover'];
 const FIELDS=[...F,'topic','klasse','year','date','grade'];
 let kind='book', pages=[], vi=0;
 let cover='', books=new Map(), editing=null, armed=false, ready=false;
@@ -154,7 +160,9 @@ function render(){
   if(ready) $('info').textContent=books.size+(kind==='exam'?(books.size===1?' Arbeit':' Arbeiten'):(books.size===1?' Buch':' Bücher'))+(rows.length!==books.size?' · '+rows.length+' angezeigt':'');
 }
 
+let formSession=0;
 function openForm(id,values){
+  formSession++; $('ocrMsg').textContent='';
   editing=id; armed=false;
   const b=values||books.get(id)||{status:'Ungelesen'};
   FIELDS.forEach(k=>$(k).value=b[k]||'');
@@ -395,17 +403,28 @@ async function poll(){
   finally{polling=false}
 }
 if(CID){
-  $('gRow').hidden=$('phoneRow').hidden=false;
+  $('gRow').hidden=$('phoneRow').hidden=$('manyRow').hidden=false;
   $('gSync').onclick=()=>{if(ready) signIn(sync)};
   $('send').onclick=()=>{
     if(online()) $('sendFile').click();
     else signIn(()=>say('Angemeldet. Jetzt noch einmal „Foto an PC senden“ antippen.'));
   };
-  $('sendFile').onchange=async()=>{
-    const file=$('sendFile').files[0]; $('sendFile').value=''; if(!file) return;
-    say('Sende Foto …');
-    try{await upload('inbox-'+newId(),await shrink(file,2000)); say('Gesendet. Es erscheint gleich am PC.')}
-    catch(e){say('Senden fehlgeschlagen: '+e.message)}
+  async function sendFiles(input){
+    const files=[...input.files]; input.value=''; if(!files.length) return;
+    let n=0;
+    try{
+      for(const f of files){
+        say('Sende Bild '+(n+1)+' von '+files.length+' …');
+        await upload('inbox-'+newId(),await shrink(f,2000)); n++;
+      }
+      say(n===1?'Gesendet. Es erscheint gleich am PC.':n+' Bilder gesendet. Sie erscheinen nacheinander am PC.');
+    }catch(e){say(n+' von '+files.length+' gesendet. Senden fehlgeschlagen: '+e.message)}
+  }
+  $('sendFile').onchange=()=>sendFiles($('sendFile'));
+  $('manyFile').onchange=()=>sendFiles($('manyFile'));
+  $('sendMany').onclick=()=>{
+    if(online()) $('manyFile').click();
+    else signIn(()=>say('Angemeldet. Jetzt noch einmal „Mehrere Bilder“ antippen.'));
   };
   $('recv').onclick=()=>{
     if(receiving){setReceiving(false);return}
@@ -413,6 +432,34 @@ if(CID){
   };
   setInterval(poll,4000);
 }
+
+/* Texterkennung direkt im Browser (Tesseract.js), wird erst beim ersten Gebrauch geladen */
+let ocrWorker=null, ocrBusy=false;
+const ocrSay=t=>$('ocrMsg').textContent=t;
+function loadOcr(){
+  return ocrWorker??=(async()=>{
+    if(!window.Tesseract) await new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';t.onload=ok;t.onerror=()=>{t.remove();no(new Error('nicht geladen'))};document.head.append(t)});
+    return Tesseract.createWorker('deu',1,{logger:m=>{if(m.status==='recognizing text')ocrSay('Erkenne Text … '+Math.round(m.progress*100)+' %')}});
+  })().catch(e=>{ocrWorker=null;throw e});
+}
+async function readText(files){
+  if(!files.length) return;
+  if(ocrBusy){ocrSay('Bitte warten, die letzte Seite wird noch gelesen.');return}
+  ocrBusy=true; const session=formSession; ocrSay('Texterkennung wird vorbereitet … (beim ersten Mal etwas länger)');
+  try{
+    const worker=await loadOcr();
+    for(const f of files){
+      const text=(await worker.recognize(await shrink(f,2400))).data.text.trim();
+      if(session!==formSession||!$('dlg').open) return;
+      if(text) $('contents').value=($('contents').value.trim()+'\n\n'+text).trim();
+    }
+    ocrSay('Fertig. Bitte prüfen und dann „Speichern“.');
+  }catch{ocrSay('Texterkennung nicht möglich. Beim ersten Mal ist Internet nötig.')}
+  finally{ocrBusy=false}
+}
+$('ocrShoot').onclick=()=>$('ocrCam').click();
+$('ocrPick').onclick=()=>$('ocrFile').click();
+for(const inp of [$('ocrCam'),$('ocrFile')]) inp.onchange=()=>{const files=[...inp.files];inp.value='';readText(files)};
 
 /* CSV */
 const cell=v=>{v=String(v||'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
@@ -446,7 +493,7 @@ $('imp').onchange=async()=>{
       const b={added:Date.now(),type:'book'};
       F.forEach((k,i)=>b[k]=idx[i]<0?'':String(r[idx[i]]||'').replace(/^'(?=[=+\-@])/,'').trim());
       const pic=String(r[idx[F.length]]||''); b.cover=isPic(pic)?pic:'';
-      if(!['Ungelesen','Lese ich','Gelesen'].includes(b.status))b.status='Ungelesen';
+      if(!['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher'].includes(b.status))b.status='Ungelesen';
       if(!b.title||seen.has(sig(b))){skip++;continue}
       await put(newId(),b); seen.add(sig(b)); n++;
     }
