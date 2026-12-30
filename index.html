@@ -91,6 +91,13 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="camDlg">
+<strong>Foto aufnehmen</strong>
+<video id="camVid" muted playsinline style="display:block;width:100%;max-height:56vh;background:#000;border-radius:12px;margin-top:8px"></video>
+<div id="camMsg" role="status" style="margin:8px 0;min-height:1.45em"></div>
+<div class="row"><button id="camShot" class="pri" type="button" disabled>Auslösen</button></div>
+<div class="row"><button id="camApp" type="button">Kamera-App nehmen</button><button id="camEnd" type="button">Schließen</button></div>
+</dialog>
 <dialog id="keyDlg">
 <strong>Klappentexte einrichten</strong>
 <div style="margin-top:8px">Die Klappentexte kommen von Google Books. Dafür brauchst du einen eigenen, kostenlosen Schlüssel. Er bleibt nur auf diesem Gerät gespeichert.</div>
@@ -173,7 +180,7 @@ async function thumb(file){
 }
 /* Ziel des nächsten Bildes: null = offenes Formular, sonst ein gescanntes Buch {id,show} */
 let coverTarget=null, cropTarget=null;
-const takeCover=(input,target)=>{coverTarget=target;$(input).click()};
+const takeCover=(input,target)=>{coverTarget=target;input==='coverFile'?snap(input):$(input).click()};
 $('shoot').onclick=()=>takeCover('coverFile',null);
 $('pickCover').onclick=()=>takeCover('coverPick',null);
 let missTarget=null;
@@ -312,6 +319,37 @@ $('form').onsubmit=async e=>{
   try{await put(editing||newId(),b); $('dlg').close()}
   catch{$('msg').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.'}
 };
+/* Android beendet die Seite oft, während die Kamera-App offen ist, dann geht das Foto verloren.
+   Dort wird deshalb direkt in der Seite fotografiert und das Bild an das jeweilige Eingabefeld gegeben. */
+let camStream=null, camInput='', camRun=0;
+function snap(input){
+  if(!/Android/i.test(navigator.userAgent)||!navigator.mediaDevices?.getUserMedia){$(input).click();return}
+  camInput=input; $('camEnd').textContent=input==='sendFile'?'Fertig':'Abbrechen'; $('camDlg').showModal(); startCam();
+}
+function stopCam(){camRun++;camStream?.getTracks().forEach(t=>t.stop());camStream=null;$('camVid').srcObject=null;$('camShot').disabled=true}
+async function startCam(){
+  stopCam(); const run=camRun; $('camMsg').textContent='Kamera startet …';
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:2592},height:{ideal:1944}}});
+    if(run!==camRun){s.getTracks().forEach(t=>t.stop());return}
+    camStream=s; $('camVid').srcObject=s; await $('camVid').play();
+    if(run===camRun){$('camShot').disabled=false;$('camMsg').textContent=''}
+  }catch(e){if(run===camRun)$('camMsg').textContent=e.name==='NotAllowedError'?'Die Kamera ist für diese Seite gesperrt. Bitte in Chrome erlauben oder „Kamera-App nehmen“.':'Die Kamera lässt sich hier nicht öffnen. Bitte „Kamera-App nehmen“.'}
+}
+$('camShot').onclick=async()=>{
+  const v=$('camVid'), input=$(camInput); if(!v.videoWidth) return;
+  const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+  $('camShot').disabled=true; const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.92));
+  if(!blob){$('camShot').disabled=false;$('camMsg').textContent='Das Foto hat nicht geklappt. Bitte noch einmal.';return}
+  navigator.vibrate?.(40);
+  const d=new DataTransfer(); d.items.add(new File([blob],'foto.jpg',{type:'image/jpeg'})); input.files=d.files;
+  if(input.id==='sendFile') $('camShot').disabled=!camStream; else $('camDlg').close();
+  input.dispatchEvent(new Event('change'));
+};
+$('camApp').onclick=()=>{$('camDlg').close();$(camInput).click()};
+$('camEnd').onclick=()=>$('camDlg').close();
+$('camDlg').addEventListener('close',stopCam);
+document.addEventListener('visibilitychange',()=>{if($('camDlg').open)document.hidden?stopCam():startCam()});
 /* Fotos und Seiten */
 async function shrink(file,max){
   const img=await createImageBitmap(file,{imageOrientation:'from-image'});
@@ -356,7 +394,7 @@ $('drop').onclick=()=>{
 async function addPhoto(file){
   const id=newId(), blob=await shrink(file,2000); await req(imgs('readwrite').put(blob,id)); pages.push(id);
 }
-$('addPage').onclick=()=>$('pageFile').click();
+$('addPage').onclick=()=>snap('pageFile');
 $('pickPage').onclick=()=>$('pickFile').click();
 for(const inp of [$('pageFile'),$('pickFile')]) inp.onchange=async()=>{
   const files=[...inp.files]; inp.value='';
@@ -683,12 +721,14 @@ $('lookup').onclick=lookup;
 
 /* Google Drive: eine Datei im versteckten App-Ordner des angemeldeten Kontos */
 const CID=window.CONFIG?.googleClientId||'';
-let token='', expires=0, client=null, syncing=false, again=false, timer=null;
-const say=t=>$('gMsg').textContent=t;
+/* Anmeldung und laufenden Empfang für diesen Tab merken, damit ein Neuladen beides nicht beendet */
+const mem=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k)||'';v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch{}return ''};
+let token=mem('gToken'), expires=+mem('gExpires')||0, client=null, syncing=false, again=false, timer=null;
+const say=t=>{$('gMsg').textContent=t;if($('camDlg').open)$('camMsg').textContent=t};
 const online=()=>token&&Date.now()<expires;
 async function call(url,opt={}){
   const r=await fetch('https://www.googleapis.com/'+url,{...opt,headers:{Authorization:'Bearer '+token,...opt.headers}});
-  if(r.status===401){token='';throw new Error('Anmeldung abgelaufen')}
+  if(r.status===401){token='';mem('gToken','');throw new Error('Anmeldung abgelaufen')}
   if(!r.ok) throw new Error('Google meldet Fehler '+r.status);
   return r;
 }
@@ -747,18 +787,18 @@ function scheduleSync(){
   if(token&&Date.now()<expires) timer=setTimeout(sync,1500);
   else say('Änderungen noch nicht in Google Drive.');
 }
-let receiving=false, polling=false;
+let receiving=false, polling=false; const badFiles=new Set();
 function signIn(then){
   if(online()) return then();
   if(!window.google?.accounts){say('Google ist gerade nicht erreichbar. Internet prüfen.');return}
   client??=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.appdata',
-    callback:r=>{if(!r.access_token){say('Anmeldung nicht erteilt.');return}token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;after()},
+    callback:r=>{if(!r.access_token){say('Anmeldung nicht erteilt.');return}token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;mem('gToken',token);mem('gExpires',String(expires));after()},
     error_callback:()=>say('Anmeldung abgebrochen.')});
   after=then; client.requestAccessToken();
 }
 let after=null;
 function setReceiving(on){
-  receiving=on; $('recv').setAttribute('aria-pressed',on);
+  receiving=on; mem('receiving',on?'1':''); $('recv').setAttribute('aria-pressed',on);
   $('recv').textContent=on?'Empfang läuft – beenden':'Empfang am PC starten';
 }
 async function takePhoto(blob){
@@ -772,14 +812,20 @@ async function takePhoto(blob){
   $('msg').textContent='Foto vom Handy gespeichert.';
 }
 async function poll(){
-  if(!receiving||polling) return;
-  if(!online()){setReceiving(false);say('Anmeldung abgelaufen. Bitte „Empfang am PC starten“ erneut anklicken.');return}
+  if(!ready||!receiving||polling) return;
+  if(!online()){setReceiving(false);
+    const t='Empfang beendet, weil die Google-Anmeldung nach etwa einer Stunde abläuft. Bitte „Empfang am PC starten“ erneut anklicken. Schon gesendete Fotos kommen dann an.';
+    $('recv').textContent='Empfang abgelaufen – neu starten'; say(t); if($('dlg').open) $('msg').textContent=t; return}
   if($('view').open) return;
   polling=true;
   try{
     for(const f of await list("name contains 'inbox-'")){
       if(!receiving) break;
-      await takePhoto(await (await call('drive/v3/files/'+f.id+'?alt=media')).blob());
+      if(badFiles.has(f.id)) continue;
+      const blob=await (await call('drive/v3/files/'+f.id+'?alt=media')).blob();
+      /* ein unlesbares Bild darf die folgenden nicht aufhalten */
+      try{(await createImageBitmap(blob)).close()}catch{badFiles.add(f.id);say('Ein Bild vom Handy war nicht lesbar und wurde übersprungen. Bitte noch einmal senden.');continue}
+      await takePhoto(blob);
       await call2('drive/v3/files/'+f.id);
     }
   }catch(e){say('Empfang gestört: '+e.message)}
@@ -789,7 +835,7 @@ if(CID){
   $('gRow').hidden=$('phoneRow').hidden=$('manyRow').hidden=false;
   $('gSync').onclick=()=>{if(ready) signIn(sync)};
   $('send').onclick=()=>{
-    if(online()) $('sendFile').click();
+    if(online()) snap('sendFile');
     else signIn(()=>say('Angemeldet. Jetzt noch einmal „Foto an PC senden“ antippen.'));
   };
   async function sendFiles(input){
@@ -814,6 +860,7 @@ if(CID){
     if(ready) signIn(()=>{setReceiving(true);say('Warte auf Fotos vom Handy …');poll()});
   };
   setInterval(poll,4000);
+  if(mem('receiving')&&online()){setReceiving(true);say('Warte auf Fotos vom Handy …')}
 }
 
 /* Texterkennung direkt im Browser (Tesseract.js), wird erst beim ersten Gebrauch geladen */
