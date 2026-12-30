@@ -47,36 +47,41 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <ul id="list"></ul>
 <div id="empty" hidden></div>
 <div class="row b"><button id="exp" type="button">Als CSV sichern</button><button id="impBtn" type="button">CSV einlesen</button></div>
-<div class="row b"><button id="keyBtn" type="button">Klappentexte einrichten</button></div>
+<div class="row b"><button id="renBtn" type="button">Genre, Standort, Status umbenennen</button><button id="keyBtn" type="button">Klappentexte einrichten</button></div>
 <input id="imp" type="file" accept=".csv,text/csv,text/comma-separated-values" hidden>
 
 <style>#add{position:fixed;right:16px;bottom:16px;border-radius:30px;padding:14px 20px;box-shadow:0 4px 14px #0005}
 dialog{width:min(560px,100% - 20px);max-height:92vh;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:16px}dialog::backdrop{background:#0008}
 dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dialog label>*{display:block;width:100%;margin-top:3px;font-size:1rem;color:var(--ink)}#msg{color:var(--acc);font-size:.9rem;margin-top:8px}</style>
 <button id="add" class="pri" type="button" disabled>+ Buch</button>
+<style>@media (min-width:700px){#dlg{width:min(680px,100% - 20px)}.cols{display:flex;gap:8px}.cols>*{flex:1;min-width:0}.cols>[hidden]{display:none}.cols.isbn>:first-child{flex:.6}.top{display:flex;gap:12px;align-items:center}.top>div{flex:1;min-width:0}.top #preview{margin:8px 0 0;max-width:90px;max-height:120px}}</style>
 <dialog id="dlg">
 <form id="form">
 <div style="display:flex;align-items:center;gap:8px"><strong id="head" style="flex:1">Neues Buch</strong><button id="prevBook" type="button" aria-label="Voriger Eintrag" title="Voriger Eintrag (Pfeil links)">‹</button><button id="nextBook" type="button" aria-label="Nächster Eintrag" title="Nächster Eintrag (Pfeil rechts)">›</button></div>
-<img class="b" id="preview" alt="Cover" hidden>
+<div class="top"><img class="b" id="preview" alt="Cover" hidden><div>
 <div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="pickCover" type="button">Cover hinzufügen</button></div>
 <div class="row b"><button id="cropBtn" type="button" style="min-width:max-content" hidden>Zuschneiden</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
 <input id="coverFile" type="file" accept="image/*" capture="environment" hidden><input id="coverPick" type="file" accept="image/*" hidden>
 <div class="b" id="coverMsg" role="status"></div>
+</div></div>
 <div class="e" id="pages"></div>
 <div class="row e"><button id="addPage" type="button">Seite fotografieren</button><button id="pickPage" type="button">Bild auswählen</button></div>
 <input id="pageFile" type="file" accept="image/*" capture="environment" hidden><input id="pickFile" type="file" accept="image/*" multiple hidden>
-<label>Titel *<input id="title" required></label>
-<label class="b">Autor<input id="author" placeholder="Nachname, Vorname"></label>
+<div class="cols"><label>Titel *<input id="title" required></label>
+<label class="b">Autor<input id="author" placeholder="Nachname, Vorname"></label></div>
 <label class="b">ISBN<input id="isbn" inputmode="numeric"></label>
-<div class="row b"><button id="scan" type="button">ISBN scannen</button></div>
-<div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div>
+<div class="cols isbn"><div class="row b"><button id="scan" type="button">ISBN scannen</button></div>
+<div class="row b"><button id="lookup" type="button">Titel und Autor zur ISBN suchen</button></div></div>
+<div class="cols"><div>
 <label class="b">Genre<select id="genre"></select></label>
 <label class="b" id="newGenreRow" hidden>Neues Genre<input id="newGenre" autocomplete="off" placeholder="z. B. Krimi"></label>
+</div><div>
 <label class="b">Standort<select id="place"></select></label>
 <label class="b" id="newPlaceRow" hidden>Neuer Standort<input id="newPlace" autocomplete="off" placeholder="z. B. Wohnzimmer, Regal 2"></label>
+</div><div>
 <label class="b">Status<select id="status"></select></label>
 <label class="b" id="newStatusRow" hidden>Neuer Status<input id="newStatus" placeholder="z. B. Wunschliste"></label>
-<label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
+</div></div>
 <label class="e">Thema<input id="topic" placeholder="z. B. Bruchrechnen"></label>
 <label class="e">Klasse<input id="klasse"></label>
 <label class="e">Schuljahr<input id="year" placeholder="z. B. 1987/88"></label>
@@ -87,11 +92,20 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row b"><button id="ocrShoot" type="button">Seite fotografieren</button><button id="ocrPick" type="button">Bild auswählen</button></div>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
 <div class="b" id="ocrMsg" role="status"></div>
+<label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
 <div id="msg" role="alert"></div>
 <div class="row"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="renDlg">
+<strong>Namen ändern</strong>
+<label>Was<select id="renKind"><option value="genre">Genre</option><option value="place">Standort</option><option value="status">Status</option></select></label>
+<label>Bisheriger Name<select id="renOld"></select></label>
+<label>Neuer Name<input id="renNew" autocomplete="off"></label>
+<div id="renMsg" role="status" style="margin-top:8px;min-height:1.45em"></div>
+<div class="row"><button id="renEnd" type="button">Schließen</button><button id="renOk" class="pri" type="button">Umbenennen</button></div>
+</dialog>
 <dialog id="askDlg">
 <strong>Änderungen speichern?</strong>
 <div style="margin-top:8px">Du hast in diesem Eintrag etwas geändert.</div>
@@ -267,7 +281,9 @@ const BASE_STATUS=['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher
 /* Auswahllisten aus den Vorgaben und dem, was schon bei Büchern eingetragen ist */
 const used=k=>[...all.values()].filter(b=>!b.deleted&&(b.type||'book')==='book').map(b=>b[k]).filter(Boolean);
 const uniq=l=>[...new Set(l)];
-const statuses=()=>uniq([...BASE_STATUS,...used('status').sort((a,b)=>a.localeCompare(b,'de'))]);
+/* Umbenannte Vorgaben beim Status liegen als eigener Eintrag bei den Büchern und werden so mit synchronisiert */
+const NAMES='_namen', baseStatus=x=>all.get(NAMES)?.status?.[x]||x;
+const statuses=()=>uniq([...BASE_STATUS.map(baseStatus),...used('status').sort((a,b)=>a.localeCompare(b,'de'))]);
 const opt=(text,value=text)=>new Option(text,value);
 /* Aufklappbare Auswahl mit „+ Neu …“ und Eingabefeld darunter */
 const NEW={genre:['newGenre','+ Neues Genre …'],place:['newPlace','+ Neuer Standort …'],status:['newStatus','+ Neuer Status …'],scanPlace:['newScanPlace','+ Neuer Standort …']};
@@ -279,6 +295,37 @@ function fillPick(id,list,value){
 const fillUsed=(id,k,value)=>fillPick(id,uniq([...used(k),value].filter(Boolean)).sort((a,b)=>a.localeCompare(b,'de')),value);
 const picked=id=>($(id).value==='__new'?$(NEW[id][0]).value:$(id).value).trim();
 for(const id in NEW) $(id).onchange=()=>{const i=$(NEW[id][0]), on=$(id).value==='__new';$(NEW[id][0]+'Row').hidden=!on;if(on)i.focus()};
+async function renameValue(k,from,to){
+  const old=new Map(all), updated=Date.now(); let n=0;
+  for(const [id,b] of old) if(!b.deleted&&(b.type||'book')==='book'&&b[k]===from){all.set(id,{...b,[k]:to,updated});n++}
+  if(k==='status'){
+    const map={...all.get(NAMES)?.status}; let hit=false;
+    for(const x of BASE_STATUS) if(baseStatus(x)===from){map[x]=to;hit=true}
+    if(hit) all.set(NAMES,{type:'settings',status:map,updated});
+  }
+  try{await persist()}catch(e){all=old;throw e}
+  const f=$('filter').value===from&&k==='status'; visible(); render(); if(f){$('filter').value=to;render()}
+  scheduleSync(); return n;
+}
+const renNames=()=>$('renKind').value==='status'?statuses():uniq(used($('renKind').value)).sort((a,b)=>a.localeCompare(b,'de'));
+let renSure='';
+function renFill(pick){
+  const k=$('renKind').value, names=renNames(), count=x=>used(k).filter(v=>v===x).length;
+  $('renOld').replaceChildren(...names.map(x=>opt(x+' ('+count(x)+')',x))); if(names.includes(pick)) $('renOld').value=pick;
+  $('renNew').value=$('renOld').value; $('renOk').disabled=!names.length; renSure='';
+}
+$('renBtn').onclick=()=>{if(!ready)return;renFill();$('renMsg').textContent=$('renOk').disabled?'Hier ist noch nichts eingetragen.':'';$('renDlg').showModal()};
+$('renKind').onchange=()=>{renFill();$('renMsg').textContent=$('renOk').disabled?'Hier ist noch nichts eingetragen.':''};
+$('renOld').onchange=()=>{$('renNew').value=$('renOld').value;$('renMsg').textContent='';renSure=''};
+$('renNew').oninput=()=>{renSure=''};
+$('renEnd').onclick=()=>$('renDlg').close();
+$('renOk').onclick=async()=>{
+  const k=$('renKind').value, from=$('renOld').value, to=$('renNew').value.trim();
+  if(!to||to===from||to==='__new'){$('renMsg').textContent='Bitte einen neuen Namen eingeben.';return}
+  if(renNames().includes(to)&&renSure!==to){renSure=to;$('renMsg').textContent='„'+to+'“ gibt es schon. Noch einmal auf „Umbenennen“ tippen, um beide zusammenzulegen. Das lässt sich nicht rückgängig machen.';return}
+  try{const n=await renameValue(k,from,to);renFill(to);$('renMsg').textContent='„'+from+'“ heißt jetzt „'+to+'“ ('+n+(n===1?' Buch':' Bücher')+' geändert).'}
+  catch{$('renMsg').textContent='Umbenennen hat nicht geklappt. Es wurde nichts geändert.'}
+};
 function refreshLists(){
   const now=$('filter').value, list=statuses();
   $('filter').replaceChildren(opt('Alle Bücher',''),...list.map(x=>opt(x)),opt('Verliehen','lent'));
@@ -347,7 +394,7 @@ let formSession=0;
 function openForm(id,values){
   formSession++; $('ocrMsg').textContent='';
   editing=id; armed=false;
-  const b=values||books.get(id)||{status:'Ungelesen'};
+  const b=values||books.get(id)||{status:baseStatus('Ungelesen')};
   FIELDS.forEach(k=>{if(!NEW[k])$(k).value=b[k]||''});
   fillPick('status',statuses(),b.status); fillUsed('genre','genre',b.genre); fillUsed('place','place',b.place);
   pages=[...(b.photos||[])]; showPages();
@@ -393,7 +440,7 @@ $('cancel').onclick=()=>$('dlg').close();
 function record(){
   const b={added:books.get(editing)?.added||Date.now(),type:kind};
   FIELDS.forEach(k=>b[k]=NEW[k]?picked(k):$(k).value.trim());
-  if($('status').value==='__new'&&!b.status) b.status='Ungelesen';
+  if($('status').value==='__new'&&!b.status) b.status=baseStatus('Ungelesen');
   if(kind==='exam') b.photos=[...pages]; else b.cover=cover;
   return b;
 }
@@ -662,7 +709,7 @@ function scanRow(title,info){
 async function addScanned(n){
   /* sofort speichern, Titel und Autor danach ergänzen */
   const id=newId(), b={added:Date.now(),type:'book',cover:''};
-  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:'ISBN '+n,isbn:n,status:'Ungelesen',place:picked('scanPlace')});
+  FIELDS.forEach(k=>b[k]=''); Object.assign(b,{title:'ISBN '+n,isbn:n,status:baseStatus('Ungelesen'),place:picked('scanPlace')});
   try{await put(id,b)}catch{scanLast='';scanSay('Speichern hat nicht geklappt. Bitte noch einmal scannen.');return}
   scanSeen.add(n); scanCount++; scanTitle();
   const row=scanRow('ISBN '+n,'Suche Titel …'), undo=document.createElement('button');
@@ -1008,7 +1055,7 @@ $('imp').onchange=async()=>{
       const b={added:Date.now(),type:'book'};
       F.forEach((k,i)=>b[k]=idx[i]<0?'':String(r[idx[i]]||'').replace(/^'(?=[=+\-@])/,'').trim());
       const pic=String(r[idx[F.length]]||''); b.cover=isPic(pic)?pic:'';
-      if(!b.status||b.status==='__new')b.status='Ungelesen';
+      if(!b.status||b.status==='__new')b.status=baseStatus('Ungelesen');
       if(!b.title||seen.has(sig(b))){skip++;continue}
       await put(newId(),b); seen.add(sig(b)); n++;
     }
