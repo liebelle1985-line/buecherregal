@@ -56,8 +56,9 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <form id="form">
 <strong id="head">Neues Buch</strong>
 <img class="b" id="preview" alt="Cover" hidden>
-<div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="cropBtn" type="button" style="min-width:max-content" hidden>Zuschneiden</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
-<input id="coverFile" type="file" accept="image/*" capture="environment" hidden>
+<div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="pickCover" type="button">Cover hinzufügen</button></div>
+<div class="row b"><button id="cropBtn" type="button" style="min-width:max-content" hidden>Zuschneiden</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
+<input id="coverFile" type="file" accept="image/*" capture="environment" hidden><input id="coverPick" type="file" accept="image/*" hidden>
 <div class="b" id="coverMsg" role="status"></div>
 <div class="e" id="pages"></div>
 <div class="row e"><button id="addPage" type="button">Seite fotografieren</button><button id="pickPage" type="button">Bild auswählen</button></div>
@@ -146,7 +147,7 @@ function setCover(v){
   cover=isPic(v)?v:''; coverAuto=false; coverFull=null; $('cropBtn').hidden=!cover.startsWith('data:');
   $('preview').hidden=$('nocover').hidden=!cover;
   if(cover) $('preview').src=cover; else $('preview').removeAttribute('src');
-  $('shoot').textContent=cover?'Neues Foto':'Cover fotografieren';
+  $('shoot').textContent=cover?'Neues Foto':'Cover fotografieren'; $('pickCover').textContent=cover?'Anderes Bild':'Cover hinzufügen';
 }
 async function thumb(file){
   const img=await createImageBitmap(file,{imageOrientation:'from-image'});
@@ -156,10 +157,10 @@ async function thumb(file){
   return c.toDataURL('image/jpeg',0.7);
 }
 $('shoot').onclick=()=>$('coverFile').click();
+$('pickCover').onclick=()=>$('coverPick').click();
 $('nocover').onclick=()=>{setCover('');$('coverMsg').textContent=''};
-$('coverFile').onchange=async()=>{
-  const file=$('coverFile').files[0]; $('coverFile').value=''; if(!file) return;
-  
+for(const inp of [$('coverFile'),$('coverPick')]) inp.onchange=async()=>{
+  const file=inp.files[0]; inp.value=''; if(!file) return;
   try{setCover(await thumb(file))}catch{$('coverMsg').textContent='Das Foto konnte nicht gelesen werden.';return}
   coverFull=file; $('coverMsg').textContent='Bild übernommen.'; openCrop();
 };
