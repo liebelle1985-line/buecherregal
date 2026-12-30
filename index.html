@@ -46,6 +46,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 <ul id="list"></ul>
 <div id="empty" hidden></div>
 <div class="row b"><button id="exp" type="button">Als CSV sichern</button><button id="impBtn" type="button">CSV einlesen</button></div>
+<div class="row b"><button id="keyBtn" type="button">Klappentexte einrichten</button></div>
 <input id="imp" type="file" accept=".csv,text/csv,text/comma-separated-values" hidden>
 
 <style>#add{position:fixed;right:16px;bottom:16px;border-radius:30px;padding:14px 20px;box-shadow:0 4px 14px #0005}
@@ -80,7 +81,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label class="e">Schuljahr<input id="year" placeholder="z. B. 1987/88"></label>
 <label class="e">Datum<input id="date" type="date"></label>
 <label class="e">Note<input id="grade"></label>
-<label>Notiz<textarea id="note" rows="2"></textarea></label>
+<label>Notiz<textarea id="note" rows="4"></textarea></label>
 <label class="b">Inhaltsverzeichnis / Stichwörter<textarea id="contents" rows="6"></textarea></label>
 <div class="row b"><button id="ocrShoot" type="button">Seite fotografieren</button><button id="ocrPick" type="button">Bild auswählen</button></div>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
@@ -90,6 +91,19 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="keyDlg">
+<strong>Klappentexte einrichten</strong>
+<div style="margin-top:8px">Die Klappentexte kommen von Google Books. Dafür brauchst du einen eigenen, kostenlosen Schlüssel. Er bleibt nur auf diesem Gerät gespeichert.</div>
+<label>Google-Books-Schlüssel<input id="keyVal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></label>
+<div id="keyMsg" role="status" style="margin-top:8px"></div>
+<div class="row"><button id="keyNo" type="button">Schließen</button><button id="keyOk" class="pri" type="button">Speichern und prüfen</button></div>
+</dialog>
+<dialog id="missDlg">
+<strong>Zu dieser ISBN wurde nichts gefunden</strong>
+<div style="margin-top:8px">Möchtest du mit dem Cover weitermachen?</div>
+<div class="row"><button id="missShoot" class="pri" type="button">Cover fotografieren</button><button id="missPick" type="button">Cover hinzufügen</button></div>
+<div class="row"><button id="missNo" type="button">Ohne Cover weiter</button></div>
+</dialog>
 <dialog id="cropDlg">
 <style>#cropBox{position:relative;width:fit-content;margin:14px auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cropBox canvas{display:block;max-width:100%;max-height:58vh}#cropSel{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px #000a;cursor:move}#cropSel i{position:absolute;width:44px;height:44px;margin:-22px}#cropSel i::after{content:'';position:absolute;inset:12px;background:#fff;border:2px solid var(--acc);border-radius:50%}</style>
 <strong>Cover zuschneiden</strong>
@@ -98,7 +112,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row"><button id="cropNo" type="button">Nicht zuschneiden</button><button id="cropOk" class="pri" type="button">Zuschneiden</button></div>
 </dialog>
 <dialog id="scanDlg">
-<style>#scanBox{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}#scanVid{display:block;width:100%;height:min(38vh,320px);object-fit:cover}#scanBox::after{content:'';position:absolute;inset:28% 12%;border:3px solid #fff;border-radius:10px;opacity:.8}#scanBox.hit::after{border-color:#3ddc84;opacity:1}#scanMsg{margin:8px 0;min-height:1.45em}#scanList{list-style:none;margin:8px 0 0;padding:0}#scanList li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#scanList img{width:36px;height:52px;object-fit:cover;border-radius:4px;flex:none}#scanList span{flex:1;min-width:0;overflow-wrap:anywhere}#scanList small{display:block;color:var(--mut)}</style>
+<style>#scanBox{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}#scanVid{display:block;width:100%;height:min(38vh,320px);object-fit:cover}#scanBox::after{content:'';position:absolute;inset:28% 12%;border:3px solid #fff;border-radius:10px;opacity:.8}#scanBox.hit::after{border-color:#3ddc84;opacity:1}#scanMsg{margin:8px 0;min-height:1.45em}#scanList{list-style:none;margin:8px 0 0;padding:0}#scanList li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#scanList img{width:36px;height:52px;object-fit:cover;border-radius:4px;flex:none}#scanList .btns{display:grid;gap:4px}#scanList span{flex:1;min-width:0;overflow-wrap:anywhere}#scanList small{display:block;color:var(--mut)}</style>
 <strong id="scanHead"></strong>
 <div id="scanBox"><video id="scanVid" muted playsinline></video></div>
 <div id="scanMsg" role="status"></div>
@@ -156,28 +170,45 @@ async function thumb(file){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   return c.toDataURL('image/jpeg',0.7);
 }
-$('shoot').onclick=()=>$('coverFile').click();
-$('pickCover').onclick=()=>$('coverPick').click();
+/* Ziel des nächsten Bildes: null = offenes Formular, sonst ein gescanntes Buch {id,show} */
+let coverTarget=null, cropTarget=null;
+const takeCover=(input,target)=>{coverTarget=target;$(input).click()};
+$('shoot').onclick=()=>takeCover('coverFile',null);
+$('pickCover').onclick=()=>takeCover('coverPick',null);
+let missTarget=null;
+function offerCover(target){missTarget=target;if(!$('missDlg').open)$('missDlg').showModal()}
+$('missShoot').onclick=()=>{$('missDlg').close();takeCover('coverFile',missTarget)};
+$('missPick').onclick=()=>{$('missDlg').close();takeCover('coverPick',missTarget)};
+$('missNo').onclick=()=>$('missDlg').close();
+async function coverForScanned(target,pic){
+  const now=all.get(target.id); if(!now||now.deleted) return;
+  await put(target.id,{...now,cover:pic}); target.show(pic);
+}
 $('nocover').onclick=()=>{setCover('');$('coverMsg').textContent=''};
 for(const inp of [$('coverFile'),$('coverPick')]) inp.onchange=async()=>{
-  const file=inp.files[0]; inp.value=''; if(!file) return;
+  const file=inp.files[0], target=coverTarget; inp.value=''; if(!file) return;
+  if(target){
+    try{await coverForScanned(target,await thumb(file));openCrop({...target,file})}catch{scanSay('Das Cover konnte nicht übernommen werden.')}
+    return;
+  }
   try{setCover(await thumb(file))}catch{$('coverMsg').textContent='Das Foto konnte nicht gelesen werden.';return}
   coverFull=file; $('coverMsg').textContent='Bild übernommen.'; openCrop();
 };
 /* Zuschneiden: Auswahl in Bildanteilen [links, oben, rechts, unten] */
 let crop=[0,0,1,1], cropDrag=null;
 function showCrop(){const [l,t,r,b]=crop.map(v=>v*100+'%'), s=$('cropSel').style;s.left=l;s.top=t;s.width=`calc(${r} - ${l})`;s.height=`calc(${b} - ${t})`}
-async function openCrop(){
+async function openCrop(target=null){
   const session=formSession;
   try{
-    const src=coverFull||await (await fetch(cover)).blob(), img=await createImageBitmap(src,{imageOrientation:'from-image'});
-    if(session!==formSession||!$('dlg').open) return;
+    const src=target?target.file:coverFull||await (await fetch(cover)).blob(), img=await createImageBitmap(src,{imageOrientation:'from-image'});
+    if(!target&&(session!==formSession||!$('dlg').open)) return;
     const k=Math.min(1,1400/Math.max(img.width,img.height)), c=$('cropPic');
     c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  }catch{$('coverMsg').textContent='Das Bild konnte nicht zum Zuschneiden geöffnet werden.';return}
+  }catch{const t='Das Bild konnte nicht zum Zuschneiden geöffnet werden.';target?scanSay(t):$('coverMsg').textContent=t;return}
+  cropTarget=target;
   crop=[.06,.06,.94,.94]; showCrop(); $('cropDlg').showModal();
 }
-$('cropBtn').onclick=openCrop;
+$('cropBtn').onclick=()=>openCrop();
 $('cropNo').onclick=()=>$('cropDlg').close();
 $('cropSel').onpointerdown=e=>{
   e.preventDefault(); $('cropSel').setPointerCapture(e.pointerId);
@@ -196,11 +227,16 @@ $('cropSel').onpointermove=e=>{
   showCrop();
 };
 $('cropSel').onpointerup=$('cropSel').onpointercancel=()=>{cropDrag=null};
-$('cropOk').onclick=()=>{
+$('cropOk').onclick=async()=>{
   const p=$('cropPic'), x=crop[0]*p.width, y=crop[1]*p.height, w=(crop[2]-crop[0])*p.width, h=(crop[3]-crop[1])*p.height;
   const k=Math.min(1,240/Math.max(w,h)), c=document.createElement('canvas'), full=coverFull;
   c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
   const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(p,x,y,w,h,0,0,c.width,c.height);
+  if(cropTarget){
+    $('cropDlg').close();
+    try{await coverForScanned(cropTarget,c.toDataURL('image/jpeg',0.8))}catch{scanSay('Das Cover konnte nicht gespeichert werden.')}
+    return;
+  }
   setCover(c.toDataURL('image/jpeg',0.8)); coverFull=full;
   $('coverMsg').textContent='Bild zugeschnitten.'; $('cropDlg').close();
 };
@@ -410,7 +446,7 @@ async function gotIsbn(n){
 function scanRow(title,info){
   const li=document.createElement('li'), box=document.createElement('span'), b=document.createElement('b'), m=document.createElement('small');
   b.textContent=title; m.textContent=info; box.append(b,m); li.append(box); $('scanList').prepend(li);
-  return {li,b,m};
+  return {li,b,m,box};
 }
 async function addScanned(n){
   /* sofort speichern, Titel und Autor danach ergänzen */
@@ -421,15 +457,22 @@ async function addScanned(n){
   const row=scanRow('ISBN '+n,'Suche Titel …'), undo=document.createElement('button');
   undo.type='button'; undo.textContent='Entfernen';
   undo.onclick=async()=>{undo.disabled=true;try{await remove(id);row.li.remove();scanSeen.delete(n);scanCount--;scanTitle()}catch{undo.disabled=false}};
-  row.li.append(undo); scanSay('Erfasst. Nächstes Buch bitte.');
+  const btns=document.createElement('div'); btns.className='btns'; btns.append(undo); row.li.append(btns);
+  const pic=new Image(); pic.alt=''; const show=c=>{pic.src=c;row.li.prepend(pic);add.remove()};
+  const add=document.createElement('button'); add.type='button'; add.textContent='Cover'; add.onclick=()=>offerCover({id,show});
+  scanSay('Erfasst. Nächstes Buch bitte.');
   findCover(n).then(async c=>{
-    const now=all.get(id); if(!c||!now||now.deleted||now.cover) return;
-    await put(id,{...now,cover:c});
-    const pic=new Image(); pic.src=c; pic.alt=''; row.li.prepend(pic);
+    const now=all.get(id); if(!now||now.deleted||now.cover) return;
+    if(!c){btns.prepend(add);return}
+    await put(id,{...now,cover:c}); show(c);
+  }).catch(()=>{});
+  google(n).then(async g=>{
+    const now=all.get(id); if(!g?.blurb||!now||now.deleted) return;
+    await put(id,{...now,note:withBlurb(now.note,g.blurb)}); row.box.append(Object.assign(document.createElement('small'),{textContent:'Klappentext in der Notiz'}));
   }).catch(()=>{});
   findBook(n).then(async r=>{
     const now=all.get(id); if(!now||now.deleted) return;
-    if(!r){row.m.textContent='Titel nicht gefunden. Bitte später im Buch eintragen.';return}
+    if(!r){row.m.textContent='Titel nicht gefunden. Du kannst ein Cover ergänzen und den Titel später eintragen.';return}
     if(now.title===b.title) await put(id,{...now,title:r.title,author:now.author||r.author||''});
     row.b.textContent=all.get(id).title; row.m.textContent=all.get(id).author||'Autor nicht gefunden';
   }).catch(()=>{row.m.textContent='Titel konnte nicht gespeichert werden.'});
@@ -473,8 +516,46 @@ async function fromOpenLibrary(n){
   const d=(await getJson('https://openlibrary.org/search.json?fields=title,author_name&limit=1&isbn='+n)).docs?.[0];
   return d?{title:d.title,author:d.author_name?.join('; ')||''}:null;
 }
+/* Google Books: Klappentext, dazu Titel und Autor als letzte Quelle. Ohne eigenen Schlüssel ist das Kontingent meist leer. */
+const KEY='googleBooksKey', bookKey=()=>{try{return localStorage.getItem(KEY)||''}catch{return ''}};
+const plain=h=>new DOMParser().parseFromString(String(h||'').replace(/<br\s*\/?>|<\/p>/gi,'\n'),'text/html').body.textContent.replace(/[ \t]+/g,' ').replace(/ *\n\s*/g,'\n').trim();
+const surnameFirst=a=>{const i=a.trim().lastIndexOf(' ');return i<0?a:a.slice(i+1)+', '+a.slice(0,i)};
+const googleHits=new Map();
+function google(n){
+  if(!googleHits.has(n)){
+    const key=bookKey(), p=(async()=>{
+      const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+n+(key?'&key='+encodeURIComponent(key):''),{signal:AbortSignal.timeout(8000)});
+      if(!r.ok) throw Object.assign(new Error('Google Books '+r.status),{status:r.status});
+      /* nur Treffer, die wirklich diese ISBN tragen */
+      const same=(await r.json()).items?.map(i=>i.volumeInfo||{}).filter(v=>v.industryIdentifiers?.some(x=>isbn13(x.identifier)===isbn13(n)))||[];
+      const v=same.find(x=>x.description)||same[0];
+      return v?{title:[v.title,v.subtitle].filter(Boolean).join(': '),author:(v.authors||[]).map(surnameFirst).join('; '),blurb:plain(v.description)}:null;
+    })();
+    googleHits.set(n,p); p.catch(()=>googleHits.delete(n));
+  }
+  return googleHits.get(n);
+}
+const keyTrouble=e=>e.status===429?'Das Tageskontingent bei Google Books ist aufgebraucht.':[400,401,403].includes(e.status)?'Google Books nimmt den Schlüssel nicht an.':'Google Books ist gerade nicht erreichbar.';
+const withBlurb=(note,blurb)=>!blurb||String(note||'').includes(blurb)?note||'':[String(note||'').trim(),blurb].filter(Boolean).join('\n\n');
+async function lookupBlurb(n){
+  const session=formSession; let t;
+  try{const b=(await google(n))?.blurb;t=b?'Klappentext steht in der Notiz.':'Kein Klappentext gefunden.';
+    if(session!==formSession||!$('dlg').open||$('isbn').value.replace(/[^0-9X]/gi,'')!==n) return '';
+    $('note').value=withBlurb($('note').value,b);
+  }catch(e){t=bookKey()?'Kein Klappentext: '+keyTrouble(e):'Klappentext fehlt: Bitte auf der Startseite „Klappentexte einrichten“.'}
+  return t;
+}
+$('keyBtn').onclick=()=>{$('keyVal').value=bookKey();$('keyMsg').textContent='';$('keyDlg').showModal()};
+$('keyNo').onclick=()=>$('keyDlg').close();
+$('keyOk').onclick=async()=>{
+  const v=$('keyVal').value.trim();
+  try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY)}catch{$('keyMsg').textContent='Der Schlüssel konnte nicht gespeichert werden.';return}
+  googleHits.clear(); if(!v){$('keyMsg').textContent='Schlüssel entfernt.';return}
+  $('keyMsg').textContent='Prüfe …';
+  try{await google('9783257229530');$('keyMsg').textContent='Der Schlüssel funktioniert.'}catch(e){$('keyMsg').textContent=keyTrouble(e)}
+};
 async function findBook(n){
-  for(const source of [fromLobid,fromOpenLibrary]){try{const r=await source(n);if(r?.title)return r}catch{}}
+  for(const source of [fromLobid,fromOpenLibrary,google]){try{const r=await source(n);if(r?.title)return r}catch{}}
   return null;
 }
 /* Cover zur ISBN von Open Library: als kleines Bild speichern, sonst wenigstens die Bildadresse */
@@ -498,12 +579,16 @@ async function lookupCover(n){
 async function lookup(){
   const n=$('isbn').value.replace(/[^0-9X]/gi,''), target=editing;
   if(n.length!==10&&n.length!==13){$('msg').textContent='Bitte eine ISBN mit 10 oder 13 Stellen eingeben.';return}
-  $('msg').textContent='Suche …'; lookupCover(n);
+  $('msg').textContent='Suche …'; const session=formSession, coverDone=lookupCover(n), blurbDone=lookupBlurb(n);
   const r=await findBook(n);
   if(editing!==target||$('isbn').value.replace(/[^0-9X]/gi,'')!==n||!$('dlg').open) return;
   if(r){for(const k of ['title','author']) if(!$(k).value.trim()||NO_TITLE.test($(k).value)) $(k).value=r[k]||'';
-    $('msg').textContent='Gefunden. Bitte kurz prüfen.';return}
+    $('msg').textContent='Gefunden. Bitte kurz prüfen.';
+    const t=await blurbDone; if(t&&session===formSession&&$('msg').textContent==='Gefunden. Bitte kurz prüfen.') $('msg').textContent+=' '+t;
+    return}
   $('msg').textContent='Nichts gefunden (oder keine Verbindung). Bitte selbst eintippen.';
+  await coverDone;
+  if(session===formSession&&$('dlg').open&&!cover&&!$('title').value.trim()&&!document.querySelector('dialog[open]:not(#dlg)')) offerCover(null);
 }
 $('lookup').onclick=lookup;
 
