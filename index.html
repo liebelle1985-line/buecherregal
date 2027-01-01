@@ -95,11 +95,13 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <details class="b long" id="contentsBox"><summary><b>Inhaltsverzeichnis</b> <small id="contentsInfo"></small></summary>
 <textarea id="contents" aria-label="Inhaltsverzeichnis"></textarea>
 <div class="row"><button type="button" data-shoot="contents">Seite fotografieren</button><button type="button" data-pick="contents">Bild auswählen</button></div>
+<div class="row" id="contentsKeys" hidden><button id="makeKeys" type="button">Stichwörter A–Z daraus erstellen</button></div>
 <div class="row" id="contentsMove" hidden><button type="button" data-move="contents">Text zu „Stichwörter“ verschieben</button></div>
 </details>
 <details class="b long" id="keywordsBox"><summary><b>Stichwörter</b> <small id="keywordsInfo"></small></summary>
 <textarea id="keywords" aria-label="Stichwörter"></textarea>
 <div class="row"><button type="button" data-shoot="keywords">Seite fotografieren</button><button type="button" data-pick="keywords">Bild auswählen</button></div>
+<div class="row" id="keywordsKaro" hidden><button id="toKaro" type="button">Für Karoblatt speichern</button></div>
 <div class="row" id="keywordsMove" hidden><button type="button" data-move="keywords">Text zu „Inhaltsverzeichnis“ verschieben</button></div>
 </details>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
@@ -683,10 +685,10 @@ function grayPage(img,max,turn=0){
   x.setTransform(1,0,0,1,0,0); x.putImageData(d,0,0); return c;
 }
 /* Verkleinerte Schwarzkarte zum Messen */
-function inkMap(c,size){
+function inkMap(c,size,dark=165){
   const k=Math.min(1,size/Math.max(c.width,c.height)), s=document.createElement('canvas'); s.width=Math.round(c.width*k); s.height=Math.round(c.height*k);
   const x=s.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(c,0,0,s.width,s.height);
-  const p=x.getImageData(0,0,s.width,s.height).data, m=new Uint8Array(s.width*s.height); for(let i=0;i<m.length;i++) m[i]=p[4*i]<165?1:0;
+  const p=x.getImageData(0,0,s.width,s.height).data, m=new Uint8Array(s.width*s.height); for(let i=0;i<m.length;i++) m[i]=p[4*i]<dark?1:0;
   return {m,w:s.width,h:s.height,k};
 }
 function straighten(c){
@@ -1087,7 +1089,7 @@ const LONG=['contents','keywords'];
 let ocrTarget='contents';
 function longInfo(k){
   const t=$(k), n=t.value.split('\n').filter(x=>x.trim()).length;
-  $(k+'Info').textContent=n?'· '+n+(n===1?' Zeile':' Zeilen'):'· leer'; $(k+'Move').hidden=!n;
+  $(k+'Info').textContent=n?'· '+n+(n===1?' Zeile':' Zeilen'):'· leer'; $(k+'Move').hidden=!n; $(k==='contents'?'contentsKeys':'keywordsKaro').hidden=!n;
   if($(k+'Box').open){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+4,Math.round(innerHeight*.6))+'px'}
 }
 for(const k of LONG){$(k).addEventListener('input',()=>longInfo(k));$(k+'Box').addEventListener('toggle',()=>longInfo(k))}
@@ -1099,16 +1101,16 @@ function loadOcr(){
   })().catch(e=>{ocrWorker=null;throw e});
 }
 /* Führungspunkte („Kapitel 1 ........ 12“) entfernen, sie stören das Lesen */
-function dropLeaders(c){
+function dropLeaders(c,H=0){
   const x=c.getContext('2d',{willReadFrequently:true}), w=c.width, h=c.height, d=x.getImageData(0,0,w,h), p=d.data;
-  const big=Math.max(5,Math.round(Math.max(w,h)*.0035)), seen=new Uint8Array(w*h), dots=[], stack=[];
+  const dark=H?200:150, big=H?Math.max(4,Math.round(H*.48)):Math.max(5,Math.round(Math.max(w,h)*.0035)), seen=new Uint8Array(w*h), dots=[], stack=[], far=Math.max(big*4,Math.min(H*2,big*12));
   for(let i=0;i<w*h;i++){
-    if(seen[i]||p[4*i]>150) continue;
+    if(seen[i]||p[4*i]>dark) continue;
     let x0=w,x1=0,y0=h,y1=0; const px=[]; stack.push(i); seen[i]=1;
     while(stack.length){
       const j=stack.pop(), X=j%w, Y=(j-X)/w; if(px.length<=big*big) px.push(j);
       if(X<x0)x0=X; if(X>x1)x1=X; if(Y<y0)y0=Y; if(Y>y1)y1=Y;
-      for(const n of [X>0?j-1:-1,X<w-1?j+1:-1,j-w,j+w]) if(n>=0&&n<w*h&&!seen[n]&&p[4*n]<=150){seen[n]=1;stack.push(n)}
+      for(const n of [X>0?j-1:-1,X<w-1?j+1:-1,j-w,j+w]) if(n>=0&&n<w*h&&!seen[n]&&p[4*n]<=dark){seen[n]=1;stack.push(n)}
     }
     const a=x1-x0+1,b=y1-y0+1;
     if(a<=big&&b<=big&&a>1&&b>1&&a<b*2.2&&b<a*2.2&&px.length>=.6*a*b) dots.push({x:(x0+x1)/2,y:(y0+y1)/2,x0,x1,y0,y1});
@@ -1116,11 +1118,12 @@ function dropLeaders(c){
   /* nur lange, gleichmäßige Punktreihen löschen, keine Satzzeichen */
   dots.sort((a,b)=>a.x-b.x); const rows=[];
   for(const q of dots){
-    let hit=null; for(const r of rows){const l=r[r.length-1]; if(q.x-l.x<=big*4&&Math.abs(q.y-l.y)<=Math.max(2,big*.3)&&(!hit||l.x>hit[hit.length-1].x)) hit=r}
+    let hit=null; for(const r of rows){const l=r[r.length-1]; if(q.x-l.x<=far&&Math.abs(q.y-l.y)<=Math.max(2,big*.3)&&(!hit||l.x>hit[hit.length-1].x)) hit=r}
     hit?hit.push(q):rows.push([q]);
-    if(rows.length>400) for(let i=rows.length-1;i>=0;i--) if(rows[i].length<6&&q.x-rows[i][rows[i].length-1].x>big*4) rows.splice(i,1);
+    if(rows.length>400) for(let i=rows.length-1;i>=0;i--) if(rows[i].length<6&&q.x-rows[i][rows[i].length-1].x>far) rows.splice(i,1);
   }
-  x.setTransform(1,0,0,1,0,0); x.fillStyle='#fff'; for(const r of rows) if(r.length>=6) for(const q of r) x.fillRect(q.x0-2,q.y0-2,q.x1-q.x0+5,q.y1-q.y0+5);
+  x.setTransform(1,0,0,1,0,0); x.fillStyle='#fff'; const even=r=>{const d=r.slice(1).map((q,i)=>q.x-r[i].x), m=median(d); return m>=1.35*median(r.map(q=>q.x1-q.x0+1))&&d.filter(v=>Math.abs(v-m)<=Math.max(2,m*.25)).length>=d.length*.7};
+  for(const r of rows) if(r.length>=(H?4:6)&&even(r)) for(const q of r) x.fillRect(q.x0-2,q.y0-2,q.x1-q.x0+5,q.y1-q.y0+5);
   return c;
 }
 /* Zeilen ordnen: einzeln stehende Seitenzahlen wieder an ihre Überschrift hängen */
@@ -1139,41 +1142,326 @@ function joinLines(lines){
   const many=gone.size>=4; /* übrige lose Zahlen sind dann Störungen */
   return L.filter(l=>!gone.has(l)&&!(many&&num(l))).map(l=>(l.t.replace(/[\s.…·_]{3,}(?=\d+$)/,' ')+(l.page?' '+l.page:''))).join('\n');
 }
-async function pageText(worker,img){
-  const set=(mode,chars='')=>worker.setParameters({tessedit_pageseg_mode:mode,tessedit_char_whitelist:chars});
-  const c=dropLeaders(straighten(grayPage(img,3000)));
-  try{
-    await set('3'); let lines=(await worker.recognize(c)).data.lines;
-    /* Seitenzahlen am rechten Rand gehen beim ersten Lesen oft verloren: dort noch einmal nur Ziffern suchen */
-    const text=lines.filter(l=>l.confidence>=60&&/\p{L}{3}/u.test(l.text)), open=text.filter(l=>!/\d[\s.,]*$/.test(l.text));
-    if(open.length>=4&&open.length>=text.length*.4){
-      const right=open.map(l=>l.bbox.x1).sort((a,b)=>a-b), from=Math.min(c.width-40,Math.round(right[Math.floor(right.length*.5)])), s=document.createElement('canvas');
-      s.width=c.width-from; s.height=c.height; const g=s.getContext('2d'); g.drawImage(c,-from,0);
-      /* lange Überschriften, die in den Streifen ragen, ausblenden */
-      g.fillStyle='#fff'; for(const l of text) if(l.bbox.x1>from) g.fillRect(0,l.bbox.y0-6,l.bbox.x1-from+6,l.bbox.y1-l.bbox.y0+12);
-      await set('11','0123456789');
-      const nums=(await worker.recognize(s)).data.words.filter(n=>n.confidence>=55&&/^\d{1,4}$/.test(n.text.trim())).map(n=>({text:n.text,confidence:n.confidence,bbox:{x0:n.bbox.x0+from,x1:n.bbox.x1+from,y0:n.bbox.y0,y1:n.bbox.y1}})).sort((a,b)=>a.bbox.x0-b.bbox.x0);
-      const H=text.map(l=>l.bbox.y1-l.bbox.y0).sort((a,b)=>a-b)[text.length>>1];
-      lines=lines.filter(l=>/\p{L}/u.test(l.text)).concat(nums.filter(n=>n.bbox.y1-n.bbox.y0>H*.35&&n.bbox.y1-n.bbox.y0<H*1.5));
+/* Zusammenhängende schwarze Flecken: Buchstaben, Punkte, Ränder */
+function inkBoxes(M){
+  const {m,w,h}=M, seen=new Uint8Array(w*h), out=[], stack=[];
+  for(let i=0;i<w*h;i++){
+    if(!m[i]||seen[i]) continue;
+    const b={x0:w,x1:0,y0:h,y1:0,n:0,at:i}; stack.push(i); seen[i]=1;
+    while(stack.length){
+      const j=stack.pop(), X=j%w, Y=(j-X)/w; b.n++;
+      if(X<b.x0)b.x0=X; if(X>b.x1)b.x1=X; if(Y<b.y0)b.y0=Y; if(Y>b.y1)b.y1=Y;
+      for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const u=X+dx,v=Y+dy,q=v*w+u;if(u>=0&&v>=0&&u<w&&v<h&&m[q]&&!seen[q]){seen[q]=1;stack.push(q)}}
     }
-    return joinLines(lines);
-  }finally{await set('6')}
+    b.w=b.x1-b.x0+1; b.h=b.y1-b.y0+1; out.push(b);
+  }
+  return out;
+}
+const median=a=>a.length?[...a].sort((x,y)=>x-y)[a.length>>1]:0;
+/* Blasse Führungspunkte unscharfer Fotos dazunehmen */
+function withDots(c,M){
+  const B=inkBoxes(M), H=textRows(B).H; if(!H) return B; const F=inkMap(c,Math.max(M.w,M.h),205), lim=Math.max(3,H*.4);
+  return B.concat(inkBoxes(F).filter(b=>{if(b.w>lim||b.h>lim||b.n<4||b.w>b.h*2||b.h>b.w*2) return false; for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++) if(M.m[y*M.w+x]) return false; return true}));
+}
+/* Buchstaben zu Zeilen verketten; die Kette darf einer gewölbten Zeile folgen */
+function textRows(boxes,least=6){
+  const H=median(boxes.filter(b=>b.h>=6&&b.w>=3&&b.h<b.w*6&&b.w<b.h*6).map(b=>b.h)); if(!H) return {H:0,rows:[],big:[]};
+  const big=boxes.filter(b=>b.h>H*5||b.w>H*12), ok=boxes.filter(b=>b.h<=H*3.2&&b.w<=H*12&&b.n>=3).sort((a,b)=>a.x0-b.x0), rows=[]; let live=[];
+  for(const b of ok){
+    live=live.filter(r=>b.x0-r.end.x1<H*2); let hit=null, cost=1e9;
+    for(const r of live){
+      const e=r.end, dx=b.x0-e.x1, dy=Math.abs(b.y1-e.y1); if(dx<-H*.5||dy>H*.42) continue;
+      const c=Math.max(0,dx)+dy*3; if(c<cost){cost=c;hit=r}
+    }
+    if(hit){hit.list.push(b);hit.end=b}else{const r={list:[b],end:b};rows.push(r);live.push(r)}
+  }
+  return {H,rows:rows.filter(r=>r.list.length>=least),big};
+}
+/* Gewölbte Seiten glätten: aus allen Zeilen eine gemeinsame Verschiebung je Bildstelle bestimmen */
+function bendOf(M,rows,H){
+  /* so steif wie möglich: erst nachgeben, wenn die Zeilen dadurch deutlich gerader werden */
+  let best=bendFit(M,rows,H,.6); for(const soft of [.05,.004]){const v=bendFit(M,rows,H,soft);if(v.err<best.err*.75)best=v} return best;
+}
+function bendFit(M,rows,H,stiff){
+  const K=14, N=K*2, {w,h}=M; let sol=null;
+  const at=(x,y)=>{const f=Math.max(0,Math.min(K-1.0001,x/w*(K-1))),i=f|0,t=f-i,v=y/h*2-1;return [[i,1-t],[i+1,t],[K+i,(1-t)*v],[K+i+1,t*v]]};
+  const val=(x,y)=>sol?at(x,y).reduce((s,[i,a])=>s+a*sol[i],0):0;
+  for(let pass=0;pass<6;pass++){
+    const A=Array.from({length:N},()=>new Float64Array(N+1)), lim=pass<1?1e9:Math.max(1.2,H*[0,.5,.3,.2,.14,.12][pass]);
+    for(const r of rows){
+      const P=r.list.map(b=>({b:at((b.x0+b.x1)/2,b.y1),y:b.y1,x:(b.x0+b.x1)/2})), res=P.map(p=>p.y-val(p.x,p.y)), mid=median(res);
+      const use=P.filter((p,i)=>Math.abs(res[i]-mid)<=lim); if(use.length<5) continue;
+      const avg=new Float64Array(N); let my=0; for(const p of use){for(const [i,a] of p.b)avg[i]+=a/use.length;my+=p.y/use.length}
+      for(const p of use){const v=avg.map(a=>-a); for(const [i,a] of p.b)v[i]+=a; const y=p.y-my;
+        for(let i=0;i<N;i++) if(v[i]){for(let j=0;j<N;j++)A[i][j]+=v[i]*v[j];A[i][N]+=v[i]*y}}
+    }
+    const pts=rows.reduce((s,r)=>s+r.list.length,0)||1;
+    for(let o=0;o<2;o++) for(let i=1;i<K-1;i++){const s=pts*stiff*(o?10:1),q=[[o*K+i-1,1],[o*K+i,-2],[o*K+i+1,1]];for(const [a,u] of q)for(const [b,v] of q)A[a][b]+=s*u*v}
+    for(let i=0;i<N;i++) A[i][i]+=pts*1e-6;
+    for(let i=0;i<N;i++){
+      let p=i; for(let j=i+1;j<N;j++) if(Math.abs(A[j][i])>Math.abs(A[p][i])) p=j; [A[i],A[p]]=[A[p],A[i]];
+      for(let j=0;j<N;j++) if(j!==i){const f=A[j][i]/A[i][i]; if(f) for(let k=i;k<=N;k++) A[j][k]-=f*A[i][k]}
+    }
+    sol=A.map((r,i)=>r[N]/r[i]);
+  }
+  const off=[]; for(const r of rows){const d=r.list.map(b=>b.y1-val((b.x0+b.x1)/2,b.y1)), m=median(d); for(const v of d) off.push(Math.min(H*.4,Math.abs(v-m)))}
+  val.err=off.reduce((a,b)=>a+b,0)/off.length; return val;
+}
+function unbend(c,M,val){
+  const w=c.width,h=c.height,k=M.k, src=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data, o=document.createElement('canvas'); o.width=w;o.height=h;
+  const x=o.getContext('2d',{willReadFrequently:true}), d=x.createImageData(w,h), S=8;
+  for(let X=0;X<w;X++){
+    const off=[]; for(let y=0;y<=h+S;y+=S){const Y=y*k; off.push(val(X*k,Y+val(X*k,Y))/k)}
+    for(let y=0;y<h;y++){
+      const i=y/S|0, t=y/S-i, sy=y+off[i]*(1-t)+off[i+1]*t, a=Math.floor(sy), f=sy-a, q=4*(y*w+X);
+      const v=a<0||a>=h-1?255:src[4*(a*w+X)]*(1-f)+src[4*((a+1)*w+X)]*f; d.data[q]=d.data[q+1]=d.data[q+2]=v; d.data[q+3]=255;
+    }
+  }
+  x.putImageData(d,0,0); return o;
+}
+/* Liegt die Schrift quer? Der nächste Buchstabe steht in der Zeile viel dichter als in der Nachbarzeile */
+function isSideways(img){
+  const M=inkMap(grayPage(img,2000),2000), B=inkBoxes(M), size=b=>Math.max(b.w,b.h), H=median(B.filter(b=>size(b)>=6&&b.h<b.w*6&&b.w<b.h*6).map(size));
+  const L=B.filter(b=>size(b)>H*.6&&size(b)<H*1.8).sort((a,b)=>a.y0-b.y0); let across=0, down=0;
+  for(let i=0;i<L.length;i++){
+    const a=L[i]; let dx=H*1.2, dy=H*1.2;
+    for(let j=i+1;j<L.length&&L[j].y0<a.y1+H*1.2;j++){const b=L[j];
+      const ox=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0), oy=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);
+      if(oy>H*.3&&ox<=0) dx=Math.min(dx,-ox); if(ox>H*.3&&oy<=0) dy=Math.min(dy,-oy);
+    }
+    if(dx<dy)across++; else if(dy<dx)down++;
+  }
+  return down>across*1.3&&down>20;
+}
+/* Reste der Nachbarseite: dunkler Falz nahe am Bildrand, alles dahinter zählt nicht */
+function foldCut(img,turn){
+  const s=300/Math.max(img.width,img.height), c=document.createElement('canvas'), W=Math.round((turn%2?img.height:img.width)*s), H=Math.round((turn%2?img.width:img.height)*s); c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.translate(W/2,H/2); x.rotate(turn*Math.PI/2); x.drawImage(img,-img.width*s/2,-img.height*s/2,img.width*s,img.height*s);
+  const p=x.getImageData(0,0,W,H).data, R=Math.max(4,Math.round(W*.09)), hits=[];
+  for(let y=H*.15|0;y<H*.85;y+=3){
+    const v=Array.from({length:W},(_,X)=>{let b=0;for(let j=-2;j<3;j++)for(let i=-1;i<2;i++){const u=Math.max(0,Math.min(W-1,X+i));b=Math.max(b,p[4*((y+j)*W+u)+1])}return b});
+    let best=null; for(let X=R;X<W-R;X++){if(X>W*.38&&X<W*.62)continue;const a=Math.max(...v.slice(X-R,X-2)),b=Math.max(...v.slice(X+3,X+R+1)),q=v[X]/Math.min(a,b);if(q<.72&&(!best||q<best.q))best={X,y,q}}
+    if(best) hits.push(best);
+  }
+  const rows=Math.ceil(H*.7/3); let line=null, top=0;
+  for(let i=0;i<hits.length;i+=3)for(let j=i+8;j<hits.length;j+=3){const b=(hits[j].X-hits[i].X)/(hits[j].y-hits[i].y),a=hits[i].X-b*hits[i].y; if(Math.abs(b)>.25)continue; const n=hits.filter(q=>Math.abs(q.X-a-b*q.y)<=2.5).length; if(n>top){top=n;line={a,b}}}
+  return top>=rows*.6?{a:line.a/W,b:line.b*H/W,left:line.a+line.b*H/2<W/2}:null;
+}
+/* Foto zu einer geraden, glatten Seite in gut lesbarer Schriftgröße machen */
+function cleanPage(img,turn){
+  const long=Math.max(img.width,img.height), fold=foldCut(img,turn);
+  const make=size=>{
+    const c=grayPage(img,size,turn);
+    if(fold){const g=c.getContext('2d'),w=c.width,h=c.height,e=fold.left?0:w,d=(fold.left?1:-1)*w*.012;g.fillStyle='#fff';g.beginPath();g.moveTo(e,0);g.lineTo(fold.a*w+d,0);g.lineTo((fold.a+fold.b)*w+d,h);g.lineTo(e,h);g.fill()}
+    return straighten(c);
+  };
+  let size=3000, c=make(size), M=inkMap(c,2200), T=textRows(withDots(c,M));
+  /* kleine Schrift größer zeichnen */
+  const tall=T.H/M.k, want=Math.min(4200,Math.round(Math.sqrt(12e6*long/Math.min(img.width,img.height))),long*2,Math.round(size*Math.min(1.5,26/Math.max(tall,8))));
+  if(T.rows.length>=4&&want>size*1.12){size=want;c.width=0;c=make(size);M=inkMap(c,2200);T=textRows(withDots(c,M))}
+  if(T.rows.length>=4){const flat=unbend(c,M,bendOf(M,T.rows,T.H));c.width=0;c=flat}
+  return dropLeaders(c,T.H/M.k);
+}
+/* Spalten suchen; schmale Zahlenspalten gehören zum Text daneben */
+function pageColumns(c){
+  const M=inkMap(c,1600), boxes=inkBoxes(M), H=median(boxes.filter(b=>b.h>=5&&b.w>=3&&b.h<b.w*6&&b.w<b.h*6).map(b=>b.h)), whole=[{x0:0,x1:c.width}]; if(!H) return {cols:whole,y0:0,y1:c.height,H:0,big:[]};
+  const big=boxes.filter(b=>b.h>H*5||b.w>H*14), letters=r=>r.list.filter(b=>b.h>H*.5).length, all=textRows(boxes,3).rows.map(r=>({n:letters(r),x0:Math.min(...r.list.map(b=>b.x0)),x1:Math.max(...r.list.map(b=>b.x1)),y0:median(r.list.map(b=>b.y0)),y1:median(r.list.map(b=>b.y1))})), rows=all.filter(r=>r.n>=5);
+  if(!rows.length) return {cols:whole,y0:0,y1:c.height,H:H/M.k,big,M};
+  /* oben und unten auch kurze Zeilen mitnehmen, solange sie nah genug am Text stehen */
+  let top=Math.min(...rows.map(r=>r.y0)), low=Math.max(...rows.map(r=>r.y1)); const L0=Math.min(...rows.map(r=>r.x0)), L1=Math.max(...rows.map(r=>r.x1));
+  const inside=all.filter(r=>r.n>=3&&r.x0>=L0-H*6&&r.x1<=L1+H*6);
+  for(let i=0;i<4;i++) for(const r of inside){if(r.y0<top&&top-r.y1<H*9)top=r.y0;if(r.y1>low&&r.y0-low<H*9)low=r.y1}
+  top-=H*2.2; low+=H*3;
+  const ok=boxes.filter(b=>b.h>H*.45&&b.h<=H*3&&b.w<=H*14&&b.y0>=top&&b.y1<=low), cover=new Float32Array(M.w);
+  for(const b of ok) for(let x=b.x0;x<=b.x1;x++) cover[x]++;
+  const lines=Math.max(1,ok.length/25), strips=[]; let s=-1, gap=0;
+  for(let x=0;x<=M.w;x++){
+    if(x<M.w&&cover[x]>Math.max(1.6,lines*.035)){if(s<0)s=x;gap=0}
+    else if(s>=0&&(++gap>H*1.1||x===M.w)){strips.push({x0:s,x1:x-gap});s=-1;gap=0}
+  }
+  const count=q=>ok.filter(b=>b.x0>=q.x0-2&&b.x1<=q.x1+2).length; const level=rows.map(r=>r.y1), aligned=q=>{const B=ok.filter(b=>b.x0>=q.x0-2&&b.x1<=q.x1+2);const t=median(B.map(b=>b.h)); return B.filter(b=>level.some(y=>Math.abs(b.y1-y)<H*.35)).length>=B.length*.5||t>H*.7&&B.filter(b=>Math.abs(b.h-t)<=Math.max(2,t*.15)).length>=B.length*.7};
+  let L=strips.filter(q=>count(q)>=4&&aligned(q));
+  /* einzelne lange Zeilen ragen über die Spalte hinaus */
+  for(const q of L) for(const r of rows) if(r.x0>=q.x0-H*2&&r.x0<q.x1&&r.x1>q.x1&&!L.some(o=>o!==q&&r.x1>o.x0&&r.x0<o.x1)) q.x1=r.x1; const out=[];
+  for(let i=0;i<L.length;i++){
+    const q={...L[i]}, slim=q.x1-q.x0<H*6, prev=out[out.length-1];
+    if(slim&&prev&&!prev.slim&&!prev.num){prev.x1=q.x1;prev.num=true}
+    else if(prev?.slim){prev.x1=q.x1;prev.slim=false}
+    else out.push({...q,slim});
+  }
+  const edge={y0:Math.max(0,Math.round(top/M.k)),y1:Math.min(c.height,Math.round(low/M.k))}, pad=H*.8; if(!out.length) return {cols:whole,...edge,H:H/M.k,big,M,ok};
+  return {cols:out.map((q,i)=>({x0:Math.max(0,Math.round((q.x0-pad)/M.k)),x1:Math.min(c.width,Math.round((q.x1+(out[i+1]?Math.max(pad,Math.min(H*4,(out[i+1].x0-q.x1)*.6)):H*2.5))/M.k))})),...edge,H:H/M.k,big,M,ok};
+}
+/* Nur Schrift stehen lassen: graue Ränder, Flecken und Punktreihen zwischen den Wörtern werden weiß */
+function onlyText(c,{ok,H,M}){
+  if(!ok?.length) return c; const o=document.createElement('canvas'); o.width=c.width;o.height=c.height; const g=o.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,o.width,o.height);
+  g.beginPath(); for(const b of ok) g.rect(b.x0/M.k-H*.6,b.y0/M.k-H*.7,b.w/M.k+H*1.2,b.h/M.k+H*1.15); g.clip(); g.drawImage(c,0,0); return o;
+}
+/* Linien, Seitenränder und Bilder ausblenden */
+function dropBig(c,{big,M}){
+  if(!M||!big.length) return; const g=c.getContext('2d'), {m,w,h,k}=M, r=1/k; g.setTransform(1,0,0,1,0,0); g.fillStyle='#fff';
+  const seen=new Uint8Array(w*h); for(const b of big){const st=[b.at];seen[b.at]=1;while(st.length){const j=st.pop(),X=j%w,Y=(j-X)/w;g.fillRect((X-1)*r,(Y-1)*r,3*r,3*r);for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const u=X+dx,v=Y+dy,q=v*w+u;if(u>=0&&v>=0&&u<w&&v<h&&m[q]&&!seen[q]){seen[q]=1;st.push(q)}}}}
+}
+/* Alte Ziffern werden gern als Buchstaben gelesen („I5I“ statt 151). Verdächtige Seitenzahlen noch einmal nur als Ziffern lesen */
+async function fixPages(worker,s,lines){
+  const P=[];
+  const size=median(lines.map(l=>l.bbox.y1-l.bbox.y0)), ends=lines.map(l=>l.words[l.words.length-1]).filter(v=>v&&/^\d{1,3}$/.test(v.text)).map(v=>v.bbox.x1), right=median(ends), table=ends.length>=5&&ends.length>=lines.length*.5&&ends.filter(x=>Math.abs(x-right)<size*2).length>=ends.length*.8;
+  for(const l of lines){
+    const last=l.words.length>2&&l.words[l.words.length-1], far=last&&table&&Math.abs(last.bbox.x1-right)<size*2&&last.text.length<=4&&last.bbox.x0-l.words[l.words.length-2].bbox.x1>size;
+    if(far&&!/\d/.test(last.text)){P.push({l,v:last,n:0,odd:true});continue}
+    const W=l.words.filter(v=>/[\p{L}\d|]/u.test(v.text)), v=W[W.length-1]; if(W.length<2||!v) continue;
+    const t=v.text.replace(/^[.,…·_]+|[.,;:|]+$/g,''); if(!/^[\dIlO|]{1,5}$/.test(t)||!/\d/.test(t)&&!/^[Il|]{2,3}$/.test(t)) continue;
+    P.push({l,v,n:+t.replace(/[Il|]/g,'1').replace(/O/g,'0'),odd:/\D/.test(t)||t.length>3||v.confidence<60});
+  }
+  /* steigen die Zahlen von Zeile zu Zeile, fallen Ausreißer auf */
+  const calm=P.filter(p=>!p.odd), up=calm.filter((p,i)=>i&&p.n>=calm[i-1].n).length, rising=calm.length>=5&&up>=(calm.length-1)*.8;
+  const fits=(i,n)=>{if(!rising) return n>0&&n<2000; const a=P.slice(0,i).reverse().find(p=>!p.odd), b=P.slice(i+1).find(p=>!p.odd); return n>0&&(!a||n>=a.n)&&(!b||n<=b.n)};
+  if(rising) P.forEach((p,i)=>{if(i&&i<P.length-1&&!p.odd&&P[i-1].n<=P[i+1].n&&(p.n<P[i-1].n||p.n>P[i+1].n)) p.odd=true});
+  const todo=P.map((p,i)=>[p,i]).filter(([p])=>p.odd); if(!todo.length) return;
+  for(const [p,i] of todo){
+    let n=fits(i,p.n)?p.n:0; const b=p.v.bbox, h=b.y1-b.y0, m=Math.round(h*.35), W=p.l.words, before=W[W.indexOf(p.v)-1];
+    /* das Wort kann die Zahl nur halb erfasst haben: großzügig bis zum Wort davor */
+    const wide=Math.max(before?before.bbox.x1+m:0,Math.min(b.x0-m,b.x1-size*2));
+    for(const [x0,y0,y1,mode,tall] of [[b.x0-m,b.y0-m,b.y1+m,'7',82],[wide,p.l.bbox.y0-4,p.l.bbox.y1+4,'7'],[wide,p.l.bbox.y0-4,p.l.bbox.y1+4,'8']]){
+      const x1=b.x1+m, k=Math.min(3,Math.max(.6,(tall||44)/(y1-y0))), c=document.createElement('canvas'); c.width=(x1-x0)*k+20; c.height=(y1-y0)*k+20;
+      const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality='high'; g.drawImage(s,x0,y0,x1-x0,y1-y0,10,10,(x1-x0)*k,(y1-y0)*k);
+      await worker.setParameters({tessedit_pageseg_mode:mode,tessedit_char_whitelist:'0123456789'});
+      const d=(await worker.recognize(c)).data, u=+d.text.replace(/\D/g,'');
+      if(u&&fits(i,u)&&(!n||d.confidence>=70)){n=u;break}
+    }
+    /* eine Ziffer zu viel, und nur eine Streichung passt in die Reihe */
+    if(!n&&rising&&i&&i<P.length-1){const t=String(p.n), C=new Set([...t].map((_,j)=>+(t.slice(0,j)+t.slice(j+1))).filter(v=>fits(i,v))); if(C.size===1) n=[...C][0]}
+    if(n){p.n=n;p.odd=false;p.v.text=String(n)} else if(!/\d/.test(p.v.text)) p.v.text='';
+    p.l.text=p.l.words.map(v=>v.text).join(' ');
+  }
+  await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
+}
+/* Kapitelnummern: zwischen 29. und 31. kann nur 30. stehen */
+function fixNumbers(lines){
+  const num=t=>{const m=(t||'').match(/^(\d{1,3})([.)]?)\s+\p{Lu}/u);return m?{n:+m[1],end:m[2]}:null};
+  if(lines.filter(t=>/^\d+\.\s/.test(t)).length>=3) lines=lines.map(t=>t.replace(/^(\d{1,3})[-,:]\s/,'$1. '));
+  return lines.map((t,i)=>{
+    const a=num(lines[i-1]), b=num(lines[i+1]), m=t.match(/^(\S{1,3})(\s+\p{Lu}.*)$/u)||(t.match(/^\p{Lu}\S{3}/u)?[t,'',' '+t]:null);
+    return a&&b&&m&&b.n===a.n+2&&a.end===b.end&&!(num(t)?.n===a.n+1&&num(t).end===a.end)?(a.n+1)+a.end+m[2]:t;
+  });
+}
+function dropCrumbs(l){
+  const bad=v=>v&&v.confidence<50&&v.text.length<=2&&!/\d/.test(v.text), W=l.words; if(W.length<3) return;
+  let n=W.length; while(W.length>2&&bad(W[W.length-1])) W.pop(); while(W.length>2&&bad(W[0])&&!/^[IVX]/.test(W[0].text)) W.shift(); if(W.length<n) l.text=W.map(v=>v.text).join(' ');
+}
+/* Krümel am Zeilenanfang und -ende weg, römische Kapitelzahlen richtigstellen */
+const tidyLine=t=>t.replace(/^(?:[^\p{L}\p{N}„“"»«(]+\s+)+/u,'').replace(/(?:\s+[^\p{L}\p{N}]+)+$/u,'').replace(/(\p{L}[.!?]?)(?:\s+[^\p{L}\p{N}\s–-]+)+(?=\s\d+$)/u,'$1')
+  .replace(/^(?=[1Il|]*[Il|])([1Il|]{2,3})(?=\.*\s)/,m=>'I'.repeat(m.length)).replace(/^(?:WI|Wl|HI|Hl)(?=\.*\s)/,'III').replace(/(?<=\s)[.,‚„‘’'·:;]+(?=\d+$)/,'').replace(/(\d)[-–—]$/,'$1').trim();
+async function readPage(worker,img,turn){
+  let c=cleanPage(img,turn); const P=pageColumns(c), lines=[]; dropBig(c,P); const raw=c; c=onlyText(c,P); if(raw!==c) raw.width=0;
+  await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
+  const out=[];
+  for(const q of P.cols){
+    const s=document.createElement('canvas'), pad=20; s.width=q.x1-q.x0+2*pad; s.height=P.y1-P.y0+2*pad; const g=s.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,s.width,s.height); g.drawImage(c,q.x0,P.y0,q.x1-q.x0,P.y1-P.y0,pad,pad,q.x1-q.x0,P.y1-P.y0);
+    const L=(await worker.recognize(s)).data.lines; await fixPages(worker,s,L); L.forEach(dropCrumbs); lines.push(...L); s.width=0; out.push(fixNumbers(joinLines(L).split('\n').map(tidyLine).filter(Boolean)).join('\n'));
+  }
+  c.width=0; let n=0,sum=0; for(const l of lines) for(const v of l.words) if(/[\p{L}\d]{2}/u.test(v.text)){const k=v.text.length;n+=k;sum+=k*v.confidence}
+  return {text:out.filter(Boolean).join('\n'),sure:n?sum/n:0,score:sum};
+}
+async function pageText(worker,img){
+  try{
+    const turn=isSideways(img)?1:0; let r=await readPage(worker,img,turn);
+    /* unsicher gelesen: vielleicht steht die Seite auf dem Kopf */
+    if(r.sure<68||turn){const o=r.sure>=80?null:await readPage(worker,img,turn+2); if(o&&o.sure>r.sure) r=o}
+    return Object.assign(new String(r.text),{sure:r.sure});
+  }finally{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''})}
 }
 async function readText(files){
   if(!files.length) return;
   if(ocrBusy){ocrSay('Bitte warten, die letzte Seite wird noch gelesen.');return}
-  ocrBusy=true; const session=formSession, k=ocrTarget; ocrSay('Texterkennung wird vorbereitet … (beim ersten Mal etwas länger)');
+  ocrBusy=true; let weak=false; const session=formSession, k=ocrTarget; ocrSay('Texterkennung wird vorbereitet … (beim ersten Mal etwas länger)');
   try{
     const worker=await loadOcr();
     for(const f of files){
-      const img=await createImageBitmap(f,{imageOrientation:'from-image'}), text=(await pageText(worker,img)).trim(); img.close();
+      const img=await createImageBitmap(f,{imageOrientation:'from-image'}), got=await pageText(worker,img), text=got.trim(); img.close(); if(!text||got.sure<72) weak=true;
       if(session!==formSession||!$('dlg').open) return;
       if(text) {$(k).value=($(k).value.trim()+'\n\n'+text).trim();$(k+'Box').open=true;longInfo(k)}
     }
-    ocrSay('Fertig. Bitte prüfen und dann „Speichern“.');
+    ocrSay(weak?'Fertig, aber das Foto war schlecht zu lesen. Besser: näher heran, ruhig halten und scharf stellen lassen, bei kleiner Schrift nur eine halbe Seite. Sonst bitte genau prüfen und „Speichern“.':'Fertig. Bitte prüfen und dann „Speichern“.');
   }catch{ocrSay('Texterkennung nicht möglich. Beim ersten Mal ist Internet nötig.')}
   finally{ocrBusy=false}
 }
+/* ABC-Liste aus dem Inhaltsverzeichnis: großgeschriebene Wörter mit Seitenzahl.
+   Am Anfang einer Überschrift ist jedes Wort groß, dort wird nur übernommen, was nach Hauptwort aussieht. */
+const NO_KEY=new Set(('der die das den dem des ein eine einer eines einem einen und oder aber auch als am an auf aus bei beim bis da dabei damit dann daran darauf daraus darin dass dein deine denn dich dir doch du durch er es für gegen gibt hat hier hinter ich ihr ihre im in ins ist ja jede jeder jedes kann kein keine können mal man mehr mein meine mich mit müssen nach nicht noch nun nur ob ohne seit sein seine sich sie sind so soll sollen über um uns unser unsere unter viel viele vom von vor war warum was weitere weiter welche welcher welches wenn wer werden wie wieder wieso wir wird wo woher wohin womit worum zu zum zur zwei drei vier fünf zwischen alle alles andere anders etwas immer jetzt selbst sowie statt trotz während wegen zuerst zuletzt '+
+  'kapitel teil seite seiten abschnitt inhalt inhaltsverzeichnis band nr').split(' '));
+const NOUN_END=/(ung|ungen|heit|heiten|keit|keiten|schaft|schaften|tion|tionen|sion|sionen|tät|täten|ismus|ismen|nis|nisse|tum|ling|linge|ment|mente|graphie|grafie|logie|metrie)$/i;
+function keyWords(text){
+  const found=new Map(), lines=text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    const page=l.match(/[\s.…·]0*(\d{1,3})$/), body=l.replace(/[\s.…·]+\d{1,4}$/,'').replace(/^(?:\d+(?:\.\d+)*[.)]?|[IVXLC]+[.)]|[a-zA-Z]\))\s+/,'');
+    const caps=body===body.toUpperCase()&&/\p{L}{4}/u.test(body);
+    /* Wörter und Satzzeichen nacheinander */
+    return {page:page&&+page[1]>0?+page[1]:0,caps,parts:body.match(/\p{L}+(?:-\p{L}+)*-?|[.!?:;,–—()„“"»«]/gu)||[]};
+  });
+  const isWord=p=>p&&/^\p{L}/u.test(p), up=p=>isWord(p)&&/^\p{Lu}/u.test(p), low=p=>isWord(p)&&!up(p);
+  const usable=p=>p.replace(/-$/,'').length>2&&!NO_KEY.has(p.toLowerCase())&&!/^[IVXLC]+$/.test(p);
+  const inside=new Set();
+  const starts=(ps,i)=>{let j=i-1;while(j>=0&&/[„“"»«()]/.test(ps[j]))j--;return j<0||/[.!?:–—]/.test(ps[j])};
+  for(const {parts:ps,caps} of lines) if(!caps) ps.forEach((p,i)=>{if(up(p)&&usable(p)&&!starts(ps,i)) inside.add(p.toLowerCase())});
+  const looksNoun=(ps,i)=>{
+    const p=ps[i], a=ps[i+1], b=ps[i+2];
+    if(inside.has(p.toLowerCase())||NOUN_END.test(p)||/-$/.test(p)) return true;
+    if(up(a)) return false;                                   /* „Proportionale Zuordnungen“ */
+    if(/^(und|oder|bis|,)$/.test(a||'')&&low(b)&&!NO_KEY.has(b.toLowerCase())) return false; /* „Größer oder kleiner“ */
+    return true;
+  };
+  for(const {parts:ps,caps,page} of lines) ps.forEach((p,i)=>{
+    if(!up(p)||!usable(p)||(!caps&&starts(ps,i)&&!looksNoun(ps,i))) return;
+    let w=p.replace(/-$/,''); if(caps) w=w.split('-').map(x=>x[0]+x.slice(1).toLowerCase()).join('-');
+    const k=w.toLowerCase(), e=found.get(k)||{w,pages:new Set()}; if(page) e.pages.add(page); found.set(k,e);
+  });
+  return [...found.values()];
+}
+const byAbc=(a,b)=>a.localeCompare(b,'de',{sensitivity:'base'});
+const keyLine=e=>e.w+(e.pages.size?' '+[...e.pages].sort((a,b)=>a-b).join(', '):'');
+/* Vorhandene Stichwörter bleiben stehen; gleiche Wörter bekommen nur fehlende Seitenzahlen dazu */
+function mergeKeys(old,words){
+  const lines=old.split('\n').map(l=>l.trim()).filter(Boolean), at=new Map(); let n=0;
+  lines.forEach((l,i)=>{const m=l.match(/^(.*?)[\s.…,]*((?:\d{1,4}(?:\s*[,;]\s*|$))*)$/);at.set((m?m[1]:l).trim().toLowerCase(),{i,plain:!!m,w:m?m[1].trim():l,nums:m?(m[2].match(/\d+/g)||[]).map(Number):[]})});
+  const sorted=lines.every((l,i)=>!i||byAbc(lines[i-1],l)<=0), fresh=[];
+  for(const e of words){
+    const o=at.get(e.w.toLowerCase());
+    if(!o){fresh.push(keyLine(e));n++;continue}
+    if(o.plain&&[...e.pages].some(p=>!o.nums.includes(p))) lines[o.i]=keyLine({w:o.w,pages:new Set([...o.nums,...e.pages])});
+  }
+  fresh.sort(byAbc);
+  return {n,text:!lines.length?fresh.join('\n'):sorted?[...lines,...fresh].sort(byAbc).join('\n'):[old.trim()&&lines.length?lines.join('\n'):'',fresh.join('\n')].filter(Boolean).join('\n\n')};
+}
+$('makeKeys').onclick=()=>{
+  const words=keyWords($('contents').value);
+  if(!words.length){ocrSay('Keine passenden Wörter gefunden.');return}
+  const m=mergeKeys($('keywords').value,words), same=m.text===$('keywords').value.trim();
+  $('keywords').value=m.text; $('contentsBox').open=false; $('keywordsBox').open=true; LONG.forEach(longInfo);
+  ocrSay(same?'Alle Wörter stehen schon in den Stichwörtern.':m.n+(m.n===1?' Stichwort':' Stichwörter')+' ergänzt. Bitte kurz durchsehen und dann „Speichern“.');
+  $('keywordsBox').scrollIntoView({block:'nearest'});
+};
+/* Stichwörter als Karoblatt-Projektdatei: eine leere Seite und die ABC-Liste (Ä unter A, ß unter S).
+   Überschrift bleibt leer, damit beim Anhängen die Überschrift der offenen Liste nicht wechselt. */
+function karoList(text){
+  const r={}, seen=new Set(); let n=0, skipped=0;
+  for(const l of text.split('\n').map(l=>l.replace(/^[^\p{L}\p{N}]+/u,'').replace(/\s*(?:[.…·]\s*){2,}/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean).sort(byAbc)){
+    if(/^\p{L}$/u.test(l)||seen.has(l.toLowerCase())) continue;   /* „A“ als Zwischenüberschrift, doppelte Zeilen */
+    seen.add(l.toLowerCase());
+    const c=((l.match(/\p{L}/u)||[''])[0]).replace('ß','S').normalize('NFD').charAt(0).toUpperCase();
+    if(!/^[A-Z]$/.test(c)){skipped++;continue}
+    (r[c]=r[c]||[]).push(l); n++;
+  }
+  return {r,n,skipped};
+}
+$('toKaro').onclick=()=>{
+  const k=karoList($('keywords').value);
+  if(!k.n){ocrSay('Keine passenden Stichwörter für Karoblatt gefunden.');return}
+  const data=JSON.stringify({app:'karoblatt',v:2,saved:new Date().toISOString(),pages:[{m:'a4',s:[]}],abc:{t:'',r:k.r,m:[],a:[],x:[],nb:0}});
+  const name=$('title').value.replace(/[^\p{L}\p{N} _-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,50).trim();
+  const a=document.createElement('a'), u=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  a.href=u; a.download='ABC-Liste'+(name?' '+name:'')+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+  ocrSay('Datei mit '+k.n+(k.n===1?' Stichwort':' Stichwörtern')+' für Karoblatt erstellt.'+(k.skipped?' '+k.skipped+(k.skipped===1?' Zeile':' Zeilen')+' ohne Buchstaben ausgelassen.':'')+' Im Karoblatt „Öffnen“ und dann „Als neue Seiten anhängen“ wählen.');
+};
 for(const b of document.querySelectorAll('[data-shoot]')) b.onclick=()=>{ocrTarget=b.dataset.shoot;snap('ocrCam')};
 for(const b of document.querySelectorAll('[data-pick]')) b.onclick=()=>{ocrTarget=b.dataset.pick;$('ocrFile').click()};
 for(const b of document.querySelectorAll('[data-move]')) b.onclick=()=>{
