@@ -148,6 +148,17 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row"><button id="camShot" class="pri" type="button" disabled>Auslösen</button></div>
 <div class="row"><button id="camApp" type="button">Kamera-App nehmen</button><button id="camEnd" type="button">Schließen</button></div>
 </dialog>
+<dialog id="manyDlg">
+<style>#manyRows{list-style:none;margin:10px 0 0;padding:0}#manyRows li{display:flex;gap:10px;align-items:center;margin-bottom:8px}#manyRows img{width:58px;height:72px;object-fit:cover;border-radius:6px;flex:none;background:var(--line)}#manyRows input{flex:1;min-width:0}#manyRows li.more{padding-left:26px}#manyDlg .pick{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:1rem;min-height:40px;margin-top:6px}#manyDlg .pick input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}#manyDlg .pick span{width:auto;margin:0}</style>
+<strong id="manyHead"></strong>
+<label class="pick"><input type="radio" name="manyMode" id="manyEach"><span>Einzeln: jeder Titel wird ein eigener Eintrag</span></label>
+<label class="pick"><input type="radio" name="manyMode" id="manyOne"><span>Wie bisher: in das, was am PC offen ist</span></label>
+<div id="manyTitles"><label>Liste<select id="manyList"></select></label>
+<div id="manyHint" style="margin-top:8px;font-size:.9rem;color:var(--mut)"></div>
+<ul id="manyRows"></ul></div>
+<div id="manyMsg" role="status" style="margin-top:8px"></div>
+<div class="row"><button id="manyNo" type="button">Abbrechen</button><button id="manyGo" class="pri" type="button">Senden</button></div>
+</dialog>
 <dialog id="keyDlg">
 <strong>Klappentexte einrichten</strong>
 <div style="margin-top:8px">Die Klappentexte kommen von Google Books. Dafür brauchst du einen eigenen, kostenlosen Schlüssel. Er bleibt nur auf diesem Gerät gespeichert.</div>
@@ -1124,6 +1135,21 @@ async function takePhoto(blob){
   const id=editing||newId(); await put(id,record()); editing=id; showDel(true); formStart=formState();
   $('msg').textContent='Foto vom Handy gespeichert.';
 }
+/* Bild mit eigenem Titel vom Handy: wird ein eigener Eintrag, ohne das offene Formular anzufassen */
+function inboxMeta(name){
+  try{const m=JSON.parse(name.match(/^inbox-\S+ (\{.*\})$/s)[1]);return /^[a-z0-9]{6,40}$/i.test(m.g)&&LISTS[m.k]&&typeof m.t==='string'&&m.t.trim()?{id:m.g,k:m.k,s:m.k==='exam'&&SUBS[m.s]?m.s:'',t:m.t.trim().slice(0,150)}:null}catch{return null}
+}
+async function takeTitled(m,blob,fileId){
+  const old=all.get(m.id), pic='in'+fileId; if(old?.deleted||old?.photos?.includes(pic)) return '';
+  const b=old||{added:Date.now(),type:m.k,cover:''};
+  if(!old){FIELDS.forEach(k=>b[k]='');Object.assign(b,{title:m.t,sub:m.s,status:m.k==='deck'||m.k==='exam'?'':baseStatus('Ungelesen')})}
+  let next={...b};
+  if(m.k==='exam'){const small=await shrink(blob,2000); await req(imgs('readwrite').put(small,pic)); next.photos=[...(b.photos||[]),pic]} else next.cover=await thumb(blob);
+  /* ist genau dieser Eintrag gerade offen, die neue Seite auch dort zeigen */
+  const here=editing===m.id&&$('dlg').open&&m.k==='exam', clean=here&&formState()===formStart;
+  await put(m.id,next); if(here){pages.push(pic);showPages();if(clean)formStart=formState()}
+  return '„'+b.title+'“ ist angekommen ('+(m.k==='exam'?'Schule: '+SUBS[m.s].many:LISTS[m.k].many)+').';
+}
 async function poll(){
   if(!ready||!receiving||polling) return;
   if(!online()){setReceiving(false);
@@ -1138,7 +1164,7 @@ async function poll(){
       const blob=await (await call('drive/v3/files/'+f.id+'?alt=media')).blob();
       /* ein unlesbares Bild darf die folgenden nicht aufhalten */
       try{(await createImageBitmap(blob)).close()}catch{badFiles.add(f.id);say('Ein Bild vom Handy war nicht lesbar und wurde übersprungen. Bitte noch einmal senden.');continue}
-      await takePhoto(blob);
+      const meta=inboxMeta(f.name); if(meta){const t=await takeTitled(meta,blob,f.id);if(t)say(t)} else await takePhoto(blob);
       await call2('drive/v3/files/'+f.id);
     }
   }catch(e){say('Empfang gestört: '+e.message)}
@@ -1151,8 +1177,8 @@ if(CID){
     if(online()) snap('sendFile');
     else signIn(()=>say('Angemeldet. Jetzt noch einmal „Foto an PC senden“ antippen.'));
   };
-  async function sendFiles(input){
-    const files=[...input.files]; input.value=''; if(!files.length) return;
+  function sendFiles(input){const files=[...input.files]; input.value=''; if(files.length) return sendList(files)}
+  async function sendList(files){
     let n=0;
     try{
       for(const f of files){
@@ -1163,7 +1189,54 @@ if(CID){
     }catch(e){say(n+' von '+files.length+' gesendet. Senden fehlgeschlagen: '+e.message)}
   }
   $('sendFile').onchange=()=>sendFiles($('sendFile'));
-  $('manyFile').onchange=()=>sendFiles($('manyFile'));
+  /* Mehrere Bilder: je Bild ein Titel. Ein Bild ohne Titel gehört als weitere Seite zum Bild darüber */
+  let manyRows=[], manyLast=null, manyBusy=false;
+  const manySchool=()=>$('manyList').value.startsWith('exam'), manyOneName=()=>{const [k,x]=$('manyList').value.split(':');return k==='exam'?SUBS[x].one:LISTS[k].one};
+  function manyLook(){
+    const each=$('manyEach').checked; $('manyTitles').hidden=!each;
+    $('manyHint').textContent=manySchool()?'Ohne Titel gehört ein Bild als weitere Seite zum Bild darüber.':'Ohne Titel bekommt der Eintrag das Datum als Titel.';
+    manyRows.forEach((w,i)=>{const more=manySchool()&&!w.input.value.trim()&&(i>0||!!manyLast); w.li.classList.toggle('more',more); w.input.placeholder=manySchool()&&(i>0||manyLast)?'leer = zum Bild darüber':'Titel'});
+    const n=manyRows.filter((w,i)=>!w.li.classList.contains('more')).length;
+    $('manyHead').textContent=manyRows.length+(manyRows.length===1?' Bild':' Bilder')+' senden'; $('manyGo').textContent=each&&n?'Senden ('+n+(n===1?' Eintrag)':' Einträge)'):'Senden';
+  }
+  function openMany(files){
+    manyLast=null; $('manyMsg').textContent='';
+    const at=kind==='exam'?'exam:'+(SUBS[subPick]?subPick:''):kind+':';
+    $('manyList').replaceChildren(...Object.keys(SUBS).map(k=>new Option('Schule: '+SUBS[k].many,'exam:'+k)),...['book','mag','deck'].map(k=>new Option(LISTS[k].many,k+':'))); $('manyList').value=at;
+    manyRows=files.map((file,i)=>{
+      const li=document.createElement('li'), im=document.createElement('img'), input=document.createElement('input');
+      im.alt='Bild '+(i+1); im.src=URL.createObjectURL(file); input.maxLength=150; input.setAttribute('aria-label','Titel für Bild '+(i+1)); input.oninput=manyLook;
+      input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const n=manyRows[manyRows.findIndex(w=>w.input===input)+1];n?n.input.focus():input.blur()}};
+      li.append(im,input); return {file,li,input,im};
+    });
+    $('manyRows').replaceChildren(...manyRows.map(w=>w.li)); $('manyEach').checked=true; manyNames(); $('manyDlg').showModal(); $('manyDlg').scrollTop=0;
+  }
+  /* Vorschlag „KaWa 1, KaWa 2 …“, damit ohne Tippen schon jedes Bild einzeln ankommt */
+  function manyNames(){const name=manyOneName(), day=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});manyRows.forEach((w,i)=>{if(!w.input.value||w.auto===w.input.value)w.input.value=w.auto=name+' '+day+' Nr. '+(i+1)});manyLook()}
+  for(const i of ['manyEach','manyOne']) $(i).onchange=manyLook;
+  $('manyList').onchange=()=>{const keep=manyRows.filter(w=>!w.input.value);manyNames();if(manySchool())keep.forEach(w=>{w.input.value=''});manyLook()};
+  $('manyRows').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+  $('manyNo').onclick=()=>$('manyDlg').close();
+  $('manyDlg').addEventListener('cancel',e=>{if(manyBusy)e.preventDefault()});
+  $('manyDlg').addEventListener('close',()=>{manyRows.forEach(w=>URL.revokeObjectURL(w.im.src));manyRows=[];$('manyRows').replaceChildren()});
+  $('manyGo').onclick=async()=>{
+    if(manyBusy) return;
+    if(!online()){signIn(()=>{$('manyMsg').textContent='Angemeldet. Bitte noch einmal auf „Senden“.'});return}
+    if($('manyOne').checked){const files=manyRows.map(w=>w.file);$('manyDlg').close();sendList(files);return}
+    manyBusy=true; for(const i of ['manyGo','manyNo','manyList','manyOne']) $(i).disabled=true;
+    const [k,x]=$('manyList').value.split(':'), total=manyRows.length; let n=0;
+    try{
+      while(manyRows.length){
+        const w=manyRows[0], t=w.input.value.trim(); $('manyMsg').textContent='Sende Bild '+(n+1)+' von '+total+' …';
+        const meta=k==='exam'&&!t&&manyLast?manyLast:{g:newId(),k,...(x?{s:x}:{}),t:t||manyOneName()+' vom '+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})};
+        await upload('inbox-'+newId()+' '+JSON.stringify(meta),await shrink(w.file,2000));
+        manyLast=meta; n++; manyRows.shift(); URL.revokeObjectURL(w.im.src); w.li.remove();
+      }
+      $('manyDlg').close(); say((n===1?'Gesendet.':n+' Bilder gesendet.')+' Die Einträge erscheinen gleich am PC, wenn dort der Empfang läuft.');
+    }catch(e){$('manyMsg').textContent=n+' von '+total+' gesendet. Das nächste Bild ging nicht: '+e.message+'. „Senden“ macht mit dem Rest weiter.'}
+    finally{manyBusy=false; for(const i of ['manyGo','manyNo','manyList','manyOne']) $(i).disabled=false; if($('manyDlg').open) manyLook()}
+  };
+  $('manyFile').onchange=()=>{const files=[...$('manyFile').files];$('manyFile').value='';if(files.length)openMany(files)};
   $('sendMany').onclick=()=>{
     if(online()) $('manyFile').click();
     else signIn(()=>say('Angemeldet. Jetzt noch einmal „Mehrere Bilder“ antippen.'));
