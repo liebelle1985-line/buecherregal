@@ -112,7 +112,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
 </form>
 </dialog>
-<dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div class="row"><button id="pageEdit" type="button">Zuschneiden / Drehen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
 <dialog id="renDlg">
 <strong>Namen ändern</strong>
 <label>Was<select id="renKind"><option value="genre">Genre</option><option value="place">Standort</option><option value="status">Status</option></select></label>
@@ -155,11 +155,12 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row"><button id="missNo" type="button">Ohne Cover weiter</button></div>
 </dialog>
 <dialog id="cropDlg">
-<style>#cropBox{position:relative;width:fit-content;margin:14px auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#cropBox canvas{display:block;max-width:100%;max-height:58vh}#cropSel{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px #000a;cursor:move}#cropSel i{position:absolute;width:44px;height:44px;margin:-22px}#cropSel i::after{content:'';position:absolute;inset:12px;background:#fff;border:2px solid var(--acc);border-radius:50%}</style>
-<strong>Cover zuschneiden</strong>
+<style>#cropBox{position:relative;width:fit-content;margin:14px auto;clip-path:inset(-14px);touch-action:none;user-select:none;-webkit-user-select:none}#cropBox canvas{display:block;max-width:100%;max-height:58vh}#cropSel{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px #000a;cursor:move}#cropSel i{position:absolute;width:44px;height:44px;margin:-22px}#cropSel i::after{content:'';position:absolute;inset:12px;background:#fff;border:2px solid var(--acc);border-radius:50%}</style>
+<strong id="cropHead"></strong>
 <div id="cropBox"><canvas id="cropPic"></canvas><div id="cropSel"><i data-c="00" style="left:0;top:0"></i><i data-c="10" style="left:100%;top:0"></i><i data-c="01" style="left:0;top:100%"></i><i data-c="11" style="left:100%;top:100%"></i></div></div>
-<div>Zieh die Ecken an den Rand des Buches.</div>
-<div class="row"><button id="cropNo" type="button">Nicht zuschneiden</button><button id="cropOk" class="pri" type="button">Zuschneiden</button></div>
+<div id="cropHint"></div>
+<div class="row"><button id="cropLeft" type="button">↺ Links drehen</button><button id="cropRight" type="button">↻ Rechts drehen</button></div>
+<div class="row"><button id="cropNo" type="button">Unverändert lassen</button><button id="cropOk" class="pri" type="button">Übernehmen</button></div>
 </dialog>
 <dialog id="scanDlg">
 <style>#scanBox{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}#scanVid{display:block;width:100%;height:min(38vh,320px);object-fit:cover}#scanBox::after{content:'';position:absolute;inset:28% 12%;border:3px solid #fff;border-radius:10px;opacity:.8}#scanBox.hit::after{border-color:#3ddc84;opacity:1}#scanMsg{margin:8px 0;min-height:1.45em}#scanList{list-style:none;margin:8px 0 0;padding:0}#scanList li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#scanList img{width:36px;height:52px;object-fit:cover;border-radius:4px;flex:none}#scanList .btns{display:grid;gap:4px}#scanList span{flex:1;min-width:0;overflow-wrap:anywhere}#scanList small{display:block;color:var(--mut)}</style>
@@ -255,16 +256,47 @@ for(const inp of [$('coverFile'),$('coverPick')]) inp.onchange=async()=>{
 /* Zuschneiden: Auswahl in Bildanteilen [links, oben, rechts, unten] */
 let crop=[0,0,1,1], cropDrag=null;
 function showCrop(){const [l,t,r,b]=crop.map(v=>v*100+'%'), s=$('cropSel').style;s.left=l;s.top=t;s.width=`calc(${r} - ${l})`;s.height=`calc(${b} - ${t})`}
+/* Bild in Vierteldrehungen zeichnen; W und H sind die Maße nach dem Drehen */
+let cropImg=null, cropTurn=0;
+const turned=()=>cropTurn%2?[cropImg.height,cropImg.width]:[cropImg.width,cropImg.height];
+function drawTurned(g){const [W,H]=turned();g.imageSmoothingQuality='high';g.translate(W/2,H/2);g.rotate(cropTurn*Math.PI/2);g.drawImage(cropImg,-cropImg.width/2,-cropImg.height/2)}
+function paintCrop(){
+  const [W,H]=turned(), k=Math.min(1,1400/Math.max(W,H)), c=$('cropPic');
+  c.width=Math.round(W*k); c.height=Math.round(H*k); const g=c.getContext('2d'); g.scale(k,k); drawTurned(g); showCrop();
+}
+/* target: null = Cover im Formular, {id,show,file} = gescanntes Buch, {page,file} = Seite einer Klassenarbeit */
 async function openCrop(target=null){
-  const session=formSession;
+  const session=formSession, page=target?.page; let img;
   try{
-    const src=target?target.file:coverFull||await (await fetch(cover)).blob(), img=await createImageBitmap(src,{imageOrientation:'from-image'});
-    if(!target&&(session!==formSession||!$('dlg').open)) return;
-    const k=Math.min(1,1400/Math.max(img.width,img.height)), c=$('cropPic');
-    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  }catch{const t='Das Bild konnte nicht zum Zuschneiden geöffnet werden.';target?scanSay(t):$('coverMsg').textContent=t;return}
-  cropTarget=target;
-  crop=[.06,.06,.94,.94]; showCrop(); $('cropDlg').showModal();
+    const src=target?target.file:coverFull||await (await fetch(cover)).blob(); img=await createImageBitmap(src,{imageOrientation:'from-image'});
+  }catch{const t='Das Bild konnte nicht zum Zuschneiden geöffnet werden.';page?$('msg').textContent=t:target?scanSay(t):$('coverMsg').textContent=t;return}
+  if((!target||page)&&(session!==formSession||!$('dlg').open)||$('cropDlg').open){img.close();return}
+  cropTarget=page?{...target,session}:target; cropImg=img; cropTurn=0;
+  $('cropHead').textContent=page?'Seite zuschneiden und drehen':'Cover zuschneiden und drehen'; $('cropHint').textContent='Zieh die Ecken an den Rand '+(page?'der Seite.':'des Buches.');
+  crop=page?[0,0,1,1]:[.06,.06,.94,.94]; paintCrop(); $('cropDlg').showModal();
+}
+$('cropDlg').addEventListener('close',()=>{cropImg?.close();cropImg=null;cropDrag=null});
+/* der gewählte Ausschnitt dreht sich mit */
+$('cropRight').onclick=()=>{const [l,t,r,b]=crop;cropTurn=(cropTurn+1)%4;crop=[1-b,l,1-t,r];paintCrop()};
+$('cropLeft').onclick=()=>{const [l,t,r,b]=crop;cropTurn=(cropTurn+3)%4;crop=[t,1-r,b,1-l];paintCrop()};
+function cropResult(max){
+  const [W,H]=turned(), w=(crop[2]-crop[0])*W, h=(crop[3]-crop[1])*H, k=Math.min(1,max/Math.max(w,h)), c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  const g=c.getContext('2d'); g.scale(k,k); g.translate(-crop[0]*W,-crop[1]*H); drawTurned(g); return c;
+}
+/* Die geänderte Seite bekommt eine neue Nummer, damit sie auch in Drive neu ankommt; das Alte gilt bis zum Speichern */
+async function cropPage(t){
+  if(!cropTurn&&crop.join()==='0,0,1,1'){$('cropDlg').close();return}
+  $('cropOk').disabled=true;
+  try{
+    const c=cropResult(2000), blob=await new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(new Error('Bild nicht lesbar')),'image/jpeg',.85)), id=newId();
+    await req(imgs('readwrite').put(blob,id));
+    const at=pages.indexOf(t.page);
+    if(t.session!==formSession||!$('dlg').open||at<0){await req(imgs('readwrite').delete(id));$('cropDlg').close();return}
+    pages[at]=id; $('cropDlg').close(); showPages(); $('msg').textContent='Seite geändert. Zum Übernehmen bitte „Speichern“.'; if($('view').open) view(at);
+    if(![...all.values()].some(b=>b.photos?.includes(t.page))) req(imgs('readwrite').delete(t.page)).catch(()=>{});
+  }catch{$('cropHint').textContent='Das hat nicht geklappt. Bitte noch einmal versuchen.'}
+  finally{$('cropOk').disabled=false}
 }
 $('cropBtn').onclick=()=>openCrop();
 $('cropNo').onclick=()=>$('cropDlg').close();
@@ -286,17 +318,15 @@ $('cropSel').onpointermove=e=>{
 };
 $('cropSel').onpointerup=$('cropSel').onpointercancel=()=>{cropDrag=null};
 $('cropOk').onclick=async()=>{
-  const p=$('cropPic'), x=crop[0]*p.width, y=crop[1]*p.height, w=(crop[2]-crop[0])*p.width, h=(crop[3]-crop[1])*p.height;
-  const k=Math.min(1,240/Math.max(w,h)), c=document.createElement('canvas'), full=coverFull;
-  c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
-  const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(p,x,y,w,h,0,0,c.width,c.height);
+  if(cropTarget?.page) return cropPage(cropTarget);
+  const c=cropResult(240), full=coverFull;
   if(cropTarget){
     $('cropDlg').close();
     try{await coverForScanned(cropTarget,c.toDataURL('image/jpeg',0.8))}catch{scanSay('Das Cover konnte nicht gespeichert werden.')}
     return;
   }
   setCover(c.toDataURL('image/jpeg',0.8)); coverFull=full;
-  $('coverMsg').textContent='Bild zugeschnitten.'; $('cropDlg').close();
+  $('coverMsg').textContent='Bild übernommen.'; $('cropDlg').close();
 };
 
 const BASE_STATUS=['Ungelesen','Lese ich','Gelesen','Arbeitsbuch','PocketTeacher'];
@@ -554,13 +584,17 @@ $('drop').onclick=()=>{
   pages.splice(vi,1); $('view').close(); showPages(); $('msg').textContent='Zum Übernehmen bitte „Speichern“.';
 };
 async function addPhoto(file){
-  const id=newId(), blob=await shrink(file,2000); await req(imgs('readwrite').put(blob,id)); pages.push(id);
+  const id=newId(), blob=await shrink(file,2000); await req(imgs('readwrite').put(blob,id)); pages.push(id); return id;
 }
+$('pageEdit').onclick=async()=>{
+  const id=pages[vi]; let file; try{if(await imageUrl(id)) file=await req(imgs('readonly').get(id))}catch{}
+  if(file) openCrop({page:id,file}); else $('viewMsg').textContent='Das Bild ist noch nicht auf diesem Gerät. Bitte erst synchronisieren.';
+};
 $('addPage').onclick=()=>snap('pageFile');
 $('pickPage').onclick=()=>$('pickFile').click();
 for(const inp of [$('pageFile'),$('pickFile')]) inp.onchange=async()=>{
   const files=[...inp.files]; inp.value='';
-  try{for(const f of files) await addPhoto(f); showPages()}catch{$('msg').textContent='Ein Bild konnte nicht gelesen werden.'}
+  try{let id; for(const f of files) id=await addPhoto(f); showPages(); if(files.length===1) await openCrop({page:id,file:files[0]})}catch{$('msg').textContent='Ein Bild konnte nicht gelesen werden.'}
 };
 function setKind(k){
   kind=k; for(const x in LISTS) $(LISTS[x].tab).setAttribute('aria-pressed',x===k); authorPick=null; $('authorClear').hidden=true;
@@ -1035,7 +1069,7 @@ async function poll(){
   if(!online()){setReceiving(false);
     const t='Empfang beendet, weil die Google-Anmeldung nach etwa einer Stunde abläuft. Bitte „Empfang am PC starten“ erneut anklicken. Schon gesendete Fotos kommen dann an.';
     $('recv').textContent='Empfang abgelaufen – neu starten'; say(t); if($('dlg').open) $('msg').textContent=t; return}
-  if($('view').open) return;
+  if($('view').open||$('cropDlg').open) return;
   polling=true;
   try{
     for(const f of await list("name contains 'inbox-'")){
