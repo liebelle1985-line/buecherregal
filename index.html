@@ -43,7 +43,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 </div>
 <div class="row b bo"><button id="authorsBtn" type="button">Autorenliste</button><button id="authorClear" class="pri" type="button" hidden></button></div>
 
-<style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-noblurb{width:30px;border-radius:50%;border:2px solid var(--mut);color:var(--mut);font-size:1rem}#list .m-contents{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
+<style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-noblurb{width:30px;border-radius:50%;border:2px solid var(--mut);color:var(--mut);font-size:1rem}#list .m-contents{width:30px;border-radius:5px;background:#2e7d4f;color:#fff;font-size:1rem}#list .m-keywords{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
 <ul id="list"></ul>
 <div id="empty" hidden></div>
 <div class="row b"><button id="exp" type="button">Als CSV sichern</button><button id="impBtn" type="button">CSV einlesen</button></div>
@@ -91,8 +91,17 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <label class="e">Note<input id="grade"></label>
 <label>Notiz<textarea id="note" rows="4"></textarea></label>
 <label class="b bo" style="display:flex;align-items:center;gap:10px;font-size:.95rem;color:var(--ink)"><input id="noblurbBox" type="checkbox" style="width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)"><span style="width:auto;margin:0">Kein Klappentext vorhanden (schon gesucht)</span></label><input id="noblurb" type="hidden">
-<label class="b">Inhaltsverzeichnis / Stichwörter<textarea id="contents" rows="6"></textarea></label>
-<div class="row b"><button id="ocrShoot" type="button">Seite fotografieren</button><button id="ocrPick" type="button">Bild auswählen</button></div>
+<style>.long{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:0 12px}.long[open]{padding-bottom:12px}.long summary{cursor:pointer;padding:11px 0;min-height:44px}.long summary small{color:var(--mut)}.long textarea{display:block;width:100%;min-height:150px;resize:vertical}</style>
+<details class="b long" id="contentsBox"><summary><b>Inhaltsverzeichnis</b> <small id="contentsInfo"></small></summary>
+<textarea id="contents" aria-label="Inhaltsverzeichnis"></textarea>
+<div class="row"><button type="button" data-shoot="contents">Seite fotografieren</button><button type="button" data-pick="contents">Bild auswählen</button></div>
+<div class="row" id="contentsMove" hidden><button type="button" data-move="contents">Text zu „Stichwörter“ verschieben</button></div>
+</details>
+<details class="b long" id="keywordsBox"><summary><b>Stichwörter</b> <small id="keywordsInfo"></small></summary>
+<textarea id="keywords" aria-label="Stichwörter"></textarea>
+<div class="row"><button type="button" data-shoot="keywords">Seite fotografieren</button><button type="button" data-pick="keywords">Bild auswählen</button></div>
+<div class="row" id="keywordsMove" hidden><button type="button" data-move="keywords">Text zu „Inhaltsverzeichnis“ verschieben</button></div>
+</details>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
 <div class="b" id="ocrMsg" role="status"></div>
 <div class="cols"><label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
@@ -167,8 +176,8 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 const $=id=>document.getElementById(id);
-const F=['title','author','isbn','genre','place','status','lent','note','contents','noblurb','issue','cards'];
-const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Kein Klappentext','Heft','Karten','Cover'];
+const F=['title','author','isbn','genre','place','status','lent','note','contents','noblurb','issue','cards','keywords'];
+const HEAD=['Titel','Autor','ISBN','Genre','Standort','Status','Verliehen an','Notiz','Inhalt','Kein Klappentext','Heft','Karten','Stichwörter','Cover'];
 const FIELDS=[...F,'topic','klasse','year','date','grade'];
 /* Bezeichnungen der vier Listen */
 const LISTS={
@@ -391,7 +400,7 @@ function render(){
     box.append(t,m); btn.append(pic,box);
     /* Symbole: Notiz und Inhaltsverzeichnis/Stichwörter vorhanden */
     const marks=document.createElement('em');
-    for(const [k,sign,name] of [['note','✎','Notiz vorhanden'],['noblurb','✕','Kein Klappentext vorhanden, schon gesucht'],['contents','A–Z','Inhaltsverzeichnis oder Stichwörter vorhanden']]) if(String(b[k]||'').trim()){
+    for(const [k,sign,name] of [['note','✎','Notiz vorhanden'],['noblurb','✕','Kein Klappentext vorhanden, schon gesucht'],['contents','☰','Inhaltsverzeichnis vorhanden'],['keywords','A–Z','Stichwörter vorhanden']]) if(String(b[k]||'').trim()){
       const i=document.createElement('abbr'); i.textContent=sign; i.title=name; i.setAttribute('role','img'); i.setAttribute('aria-label',name); i.className='m-'+k; marks.append(i);
     }
     if(marks.firstChild) btn.append(marks);
@@ -404,7 +413,7 @@ function render(){
 
 let formSession=0;
 function openForm(id,values){
-  formSession++; $('ocrMsg').textContent='';
+  formSession++; $('ocrMsg').textContent=''; ocrTarget='contents'; for(const k of LONG) $(k+'Box').open=false;
   editing=id; armed=false;
   const b=values||books.get(id)||{status:kind==='deck'?'':baseStatus('Ungelesen')};
   FIELDS.forEach(k=>{if(!NEW[k])$(k).value=b[k]||''});
@@ -416,6 +425,7 @@ function openForm(id,values){
   const at=shownIds.indexOf(id);
   $('prevBook').hidden=$('nextBook').hidden=!id; $('prevBook').disabled=at<1; $('nextBook').disabled=at<0||at>shownIds.length-2;
   $('noblurbBox').checked=!!$('noblurb').value;
+  LONG.forEach(longInfo);
   formStart=formState();
   if(!$('dlg').open) $('dlg').showModal();
   $('dlg').scrollTop=0;
@@ -1072,6 +1082,15 @@ if(CID){
 
 /* Texterkennung direkt im Browser (Tesseract.js), wird erst beim ersten Gebrauch geladen */
 let ocrWorker=null, ocrBusy=false;
+/* Inhaltsverzeichnis und Stichwörter: zugeklappt nur die Zeilenzahl, aufgeklappt so groß wie der Text */
+const LONG=['contents','keywords'];
+let ocrTarget='contents';
+function longInfo(k){
+  const t=$(k), n=t.value.split('\n').filter(x=>x.trim()).length;
+  $(k+'Info').textContent=n?'· '+n+(n===1?' Zeile':' Zeilen'):'· leer'; $(k+'Move').hidden=!n;
+  if($(k+'Box').open){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+4,Math.round(innerHeight*.6))+'px'}
+}
+for(const k of LONG){$(k).addEventListener('input',()=>longInfo(k));$(k+'Box').addEventListener('toggle',()=>longInfo(k))}
 const ocrSay=t=>$('ocrMsg').textContent=t;
 function loadOcr(){
   return ocrWorker??=(async()=>{
@@ -1143,20 +1162,25 @@ async function pageText(worker,img){
 async function readText(files){
   if(!files.length) return;
   if(ocrBusy){ocrSay('Bitte warten, die letzte Seite wird noch gelesen.');return}
-  ocrBusy=true; const session=formSession; ocrSay('Texterkennung wird vorbereitet … (beim ersten Mal etwas länger)');
+  ocrBusy=true; const session=formSession, k=ocrTarget; ocrSay('Texterkennung wird vorbereitet … (beim ersten Mal etwas länger)');
   try{
     const worker=await loadOcr();
     for(const f of files){
       const img=await createImageBitmap(f,{imageOrientation:'from-image'}), text=(await pageText(worker,img)).trim(); img.close();
       if(session!==formSession||!$('dlg').open) return;
-      if(text) $('contents').value=($('contents').value.trim()+'\n\n'+text).trim();
+      if(text) {$(k).value=($(k).value.trim()+'\n\n'+text).trim();$(k+'Box').open=true;longInfo(k)}
     }
     ocrSay('Fertig. Bitte prüfen und dann „Speichern“.');
   }catch{ocrSay('Texterkennung nicht möglich. Beim ersten Mal ist Internet nötig.')}
   finally{ocrBusy=false}
 }
-$('ocrShoot').onclick=()=>snap('ocrCam');
-$('ocrPick').onclick=()=>$('ocrFile').click();
+for(const b of document.querySelectorAll('[data-shoot]')) b.onclick=()=>{ocrTarget=b.dataset.shoot;snap('ocrCam')};
+for(const b of document.querySelectorAll('[data-pick]')) b.onclick=()=>{ocrTarget=b.dataset.pick;$('ocrFile').click()};
+for(const b of document.querySelectorAll('[data-move]')) b.onclick=()=>{
+  const from=b.dataset.move, to=LONG.find(k=>k!==from);
+  $(to).value=[$(to).value.trim(),$(from).value.trim()].filter(Boolean).join('\n\n'); $(from).value='';
+  $(from+'Box').open=false; $(to+'Box').open=true; LONG.forEach(longInfo);
+};
 for(const inp of [$('ocrCam'),$('ocrFile')]) inp.onchange=()=>{const files=[...inp.files];inp.value='';readText(files)};
 
 /* CSV */
