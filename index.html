@@ -57,7 +57,8 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <style>@media (min-width:700px){#dlg{width:min(680px,100% - 20px)}.cols{display:flex;gap:8px}.cols>*{flex:1;min-width:0}.cols>[hidden]{display:none}.cols.isbn>:first-child{flex:.6}.top{display:flex;gap:12px;align-items:center}.top>div{flex:1;min-width:0}.top #preview{margin:8px 0 0;max-width:90px;max-height:120px}}</style>
 <dialog id="dlg">
 <form id="form">
-<div style="display:flex;align-items:center;gap:8px"><strong id="head" style="flex:1">Neues Buch</strong><button id="prevBook" type="button" aria-label="Voriger Eintrag" title="Voriger Eintrag (Pfeil links)">‹</button><button id="nextBook" type="button" aria-label="Nächster Eintrag" title="Nächster Eintrag (Pfeil rechts)">›</button></div>
+<style>#formTop{position:sticky;top:-16px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-16px -16px 0;padding:12px 16px 8px;background:var(--bg)}#formTop strong{flex:1 1 200px}#formTop span{display:flex;gap:6px;margin-left:auto}#formTop button{min-width:44px;padding:8px 10px;display:grid;place-items:center}#formTop button[hidden]{display:none}#topSave{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}#topDel{color:#b3261e}#topDel.sure{background:#b3261e;color:#fff;border-color:#b3261e}#topDel.sure{font-size:.85rem;padding:8px 6px}#nextBook{margin-right:4px}#formEnd button{padding-inline:4px}</style>
+<div id="formTop"><strong id="head">Neues Buch</strong><span><button id="prevBook" type="button" aria-label="Voriger Eintrag" title="Voriger Eintrag (Pfeil links)">‹</button><button id="nextBook" type="button" aria-label="Nächster Eintrag" title="Nächster Eintrag (Pfeil rechts)">›</button><button id="topDel" type="button"></button><button id="topCancel" type="button" aria-label="Abbrechen" title="Abbrechen">✕</button><button id="topSave" type="button" aria-label="Speichern" title="Speichern">✓</button></span></div>
 <div class="top"><img class="b" id="preview" alt="Cover" hidden><div>
 <div class="row b"><button id="shoot" type="button">Cover fotografieren</button><button id="pickCover" type="button">Cover hinzufügen</button></div>
 <div class="row b"><button id="cropBtn" type="button" style="min-width:max-content" hidden>Zuschneiden</button><button id="nocover" type="button" hidden>Bild entfernen</button></div>
@@ -110,7 +111,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="cols"><label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
 <label class="b">Liste<select id="shelf"><option value="book">Bücher</option><option value="mag">Zeitschriften</option><option value="deck">Kartendecks</option></select></label></div>
 <div id="msg" role="alert"></div>
-<div class="row"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
+<div class="row" id="formEnd"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
 </form>
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" class="s" type="button" aria-label="Vorige Seite">‹</button><div id="viewMsg" role="status"></div><button id="next" class="s" type="button" aria-label="Nächste Seite">›</button><button id="vclose" class="s" type="button" aria-label="Schließen">✕</button></div>
@@ -456,7 +457,7 @@ function openForm(id,values){
   pages=[...(b.photos||[])]; showPages();
   setCover(b.cover); $('coverMsg').textContent='';
   $('head').textContent=(id?'Bearbeiten: ':'Neu: ')+(kind==='exam'?'Klassenarbeit':LISTS[kind].one); $('shelf').value=b.type&&b.type!=='exam'?b.type:kind==='exam'?'book':kind;
-  $('del').hidden=!id; $('del').textContent='Löschen'; $('msg').textContent='';
+  showDel(!!id); $('msg').textContent='';
   const at=shownIds.indexOf(id);
   $('prevBook').hidden=$('nextBook').hidden=!id; $('prevBook').disabled=at<1; $('nextBook').disabled=at<0||at>shownIds.length-2;
   $('noblurbBox').checked=!!$('noblurb').value;
@@ -496,6 +497,13 @@ $('add').onclick=()=>openForm(null);
 const setNoBlurb=on=>{$('noblurb').value=on?'✕':'';$('noblurbBox').checked=on};
 $('noblurbBox').onchange=()=>setNoBlurb($('noblurbBox').checked);
 $('cancel').onclick=()=>$('dlg').close();
+/* dieselben Knöpfe klein in der Kopfzeile */
+const BIN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+function showDel(on){
+  const t=$('topDel'), name=armed?'Wirklich löschen?':'Löschen'; $('del').hidden=t.hidden=!on; $('del').textContent=name;
+  t.classList.toggle('sure',armed); if(armed) t.textContent='Löschen?'; else t.innerHTML=BIN; t.title=name; t.setAttribute('aria-label',name);
+}
+$('topDel').onclick=()=>$('del').click(); $('topCancel').onclick=()=>$('cancel').click(); $('topSave').onclick=()=>$('form').requestSubmit();
 ['q','filter','sort'].forEach(i=>$(i).addEventListener('input',render));
 
 function record(){
@@ -625,7 +633,7 @@ function setKind(k){
 for(const x in LISTS) $(LISTS[x].tab).onclick=()=>setKind(x);
 
 $('del').onclick=async()=>{
-  if(!armed){armed=true;$('del').textContent='Wirklich löschen?';return}
+  if(!armed){armed=true;showDel(true);return}
   try{await remove(editing); $('dlg').close()}
   catch{$('msg').textContent='Löschen hat nicht geklappt.'}
 };
@@ -1077,7 +1085,7 @@ async function takePhoto(blob){
   if(kind==='exam'){await addPhoto(blob); showPages()}
   else{setCover(await thumb(blob)); coverFull=blob}
   if(!$('title').value.trim()) $('title').value=(kind==='exam'?'Arbeit vom ':LISTS[kind].one+' vom ')+new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-  const id=editing||newId(); await put(id,record()); editing=id; $('del').hidden=false; formStart=formState();
+  const id=editing||newId(); await put(id,record()); editing=id; showDel(true); formStart=formState();
   $('msg').textContent='Foto vom Handy gespeichert.';
 }
 async function poll(){
