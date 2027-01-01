@@ -19,7 +19,7 @@ input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--l
 button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .tabs button[aria-pressed=true]{background:var(--acc);color:var(--on)}.exam .b,.book .e,.mag .e,.book .m,.exam .m,.mag .bo,.deck .e,.deck .m,.book .d,.mag .d,.exam .d{display:none!important}.tabs button{padding:10px 4px}@media (max-width:560px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 40%}}
-#pages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#pages img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}#pages button{padding:0;border:0}
+#pages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#pages img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:6px}#pages button{padding:0;border:0}
 #view{width:100%;max-width:100%;max-height:100%;height:100%;padding:8px;border:0;border-radius:0}#view[open]{display:flex;flex-direction:column;gap:8px}#view .row{margin:0;flex:none;align-items:center}#view .row .s{flex:none;min-width:52px}#viewMsg{text-align:center}#viewBox{flex:1;min-height:0;overflow:auto;display:flex}#viewImg{margin:auto;width:100%;height:100%;object-fit:contain;cursor:zoom-in}#viewImg:not([src]){visibility:hidden}#viewBox.big #viewImg{height:auto;flex:none;object-fit:fill;cursor:zoom-out}
 </style>
 </head>
@@ -45,7 +45,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 </div>
 <div class="row b bo"><button id="authorsBtn" type="button">Autorenliste</button><button id="authorClear" class="pri" type="button" hidden></button></div>
 
-<style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-noblurb{width:30px;border-radius:50%;border:2px solid var(--mut);color:var(--mut);font-size:1rem}#list .m-contents{width:30px;border-radius:5px;background:#2e7d4f;color:#fff;font-size:1rem}#list .m-keywords{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list img,#list i{width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
+<style>#list{list-style:none;padding:0;margin:14px 0}#list button{width:100%;text-align:left;display:block;margin-bottom:8px}#list b{display:block;overflow-wrap:anywhere}#list small{color:var(--mut);overflow-wrap:anywhere}#list button{display:flex;gap:12px;align-items:center}#list span{min-width:0;flex:1}#list em{font-style:normal;flex:none;display:flex;gap:6px;align-items:center}#list abbr{display:grid;place-items:center;height:30px;font-size:.8rem;font-weight:700;text-decoration:none}#list .m-note{width:30px;border-radius:50%;background:#ffd54a;color:#3a2c00;font-size:1rem}#list .m-noblurb{width:30px;border-radius:50%;border:2px solid var(--mut);color:var(--mut);font-size:1rem}#list .m-contents{width:30px;border-radius:5px;background:#2e7d4f;color:#fff;font-size:1rem}#list .m-keywords{padding:0 7px;border-radius:5px;background:#1f5fa8;color:#fff}#list .page{width:72px;height:72px;object-fit:contain;background:none}#list i.page{background:var(--line)}#list img:not(.page),#list i:not(.page){width:44px;height:64px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}#preview{display:block;max-width:110px;max-height:160px;margin:10px auto 0;border-radius:6px}#empty{text-align:center;color:var(--mut);padding:32px 8px}</style>
 <ul id="list"></ul>
 <div id="empty" hidden></div>
 <div class="row b"><button id="exp" type="button">Als CSV sichern</button><button id="impBtn" type="button">CSV einlesen</button></div>
@@ -149,7 +149,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row"><button id="camApp" type="button">Kamera-App nehmen</button><button id="camEnd" type="button">Schließen</button></div>
 </dialog>
 <dialog id="manyDlg">
-<style>#manyRows{list-style:none;margin:10px 0 0;padding:0}#manyRows li{display:flex;gap:10px;align-items:center;margin-bottom:8px}#manyRows img{width:58px;height:72px;object-fit:cover;border-radius:6px;flex:none;background:var(--line)}#manyRows input{flex:1;min-width:0}#manyRows li.more{padding-left:26px}#manyDlg .pick{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:1rem;min-height:40px;margin-top:6px}#manyDlg .pick input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}#manyDlg .pick span{width:auto;margin:0}</style>
+<style>#manyRows{list-style:none;margin:10px 0 0;padding:0}#manyRows li{display:flex;gap:10px;align-items:center;margin-bottom:8px}#manyRows img{width:76px;height:76px;object-fit:contain;border-radius:6px;flex:none}#manyRows input{flex:1;min-width:0}#manyRows li.more{padding-left:26px}#manyDlg .pick{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:1rem;min-height:40px;margin-top:6px}#manyDlg .pick input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}#manyDlg .pick span{width:auto;margin:0}</style>
 <strong id="manyHead"></strong>
 <label class="pick"><input type="radio" name="manyMode" id="manyEach"><span>Einzeln: jeder Titel wird ein eigener Eintrag</span></label>
 <label class="pick"><input type="radio" name="manyMode" id="manyOne"><span>Wie bisher: in das, was am PC offen ist</span></label>
@@ -259,7 +259,7 @@ const put=(id,b)=>store(id,{...b,updated:Date.now()});
 const remove=async id=>{
   const old=all.get(id)||{};
   await store(id,{deleted:true,type:old.type,photos:old.photos,updated:Date.now()});
-  for(const p of old.photos||[]) await req(imgs('readwrite').delete(p));
+  for(const p of old.photos||[]){await req(imgs('readwrite').delete(p));await req(imgs('readwrite').delete('t_'+p));small.delete(p)}
 };
 
 const isPic=v=>typeof v==='string'&&(v.startsWith('data:image/jpeg;base64,')||/^https:\/\/covers\.openlibrary\.org\/b\/isbn\/[\dX]+-M\.jpg$/.test(v));
@@ -464,7 +464,26 @@ $('authorsBtn').onclick=()=>{$('authorsQ').value='';showAuthors();$('authorsDlg'
 $('authorsQ').oninput=showAuthors;
 $('authorsEnd').onclick=()=>$('authorsDlg').close();
 $('authorClear').onclick=()=>setAuthor(null);
+/* Vorschau der ersten Seite in der Liste: kleines Bild einmal erzeugen und aufheben, geladen wird nur, was zu sehen ist */
+const small=new Map(), wanted=new Map(); let smallBusy=false, watcher=null;
+function pagePic(id,box){
+  if(small.has(id)){const im=document.createElement('img');im.className='page';im.alt='';im.src=small.get(id);return im}
+  box.dataset.pic=id; (watcher??=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){watcher.unobserve(e.target);wanted.set(e.target.dataset.pic,e.target)}loadSmall()},{rootMargin:'300px'})).observe(box); return box;
+}
+async function loadSmall(){
+  if(smallBusy) return; smallBusy=true;
+  while(wanted.size){
+    const [id,box]=wanted.entries().next().value; wanted.delete(id); if(!box.isConnected) continue;
+    try{
+      let pic=await req(imgs('readonly').get('t_'+id));
+      if(!pic){const u=await imageUrl(id); if(!u) continue; URL.revokeObjectURL(u); pic=await thumb(await req(imgs('readonly').get(id))); await req(imgs('readwrite').put(pic,'t_'+id))}
+      small.set(id,pic); if(box.isConnected) box.replaceWith(pagePic(id,box));
+    }catch{}
+  }
+  smallBusy=false;
+}
 function render(){
+  watcher?.disconnect();
   refreshLists();
   const q=$('q').value.trim().toLowerCase(), f=$('filter').value, s=$('sort').value;
   if(kind==='exam') showSubs(); const mine=[...books].filter(([,b])=>inSub(b)), size=mine.length, text=kind==='exam'?sub():LISTS[kind];
@@ -472,8 +491,9 @@ function render(){
   rows.sort(([,a],[,b])=>s==='added'?(b.added||0)-(a.added||0):String(a[s]||'').localeCompare(String(b[s]||''),'de')||String(a.issue||'').localeCompare(String(b.issue||''),'de',{numeric:true}));
   shownIds=rows.map(([id])=>id);
   $('list').replaceChildren(...rows.map(([id,b])=>{
-    const pic=document.createElement(isPic(b.cover)?'img':'i'), box=document.createElement('span');
+    let pic=document.createElement(isPic(b.cover)?'img':'i'), box=document.createElement('span');
     if(isPic(b.cover)){pic.src=b.cover;pic.alt=''}
+    if(kind==='exam'){pic.className='page'; if(b.photos?.[0]) pic=pagePic(b.photos[0],pic)}
     const li=document.createElement('li'), btn=document.createElement('button'), t=document.createElement('b'), m=document.createElement('small');
     btn.type='button'; t.textContent=b.title;
     m.textContent=(kind==='exam'?[subPick==='all'&&SUBS[subOf(b)].one,b.topic,b.klasse&&'Klasse '+b.klasse,b.year,b.grade&&'Note '+b.grade,(b.photos?.length||!subOf(b))&&(b.photos||[]).length+' S.']:[b.issue&&'Heft '+b.issue,b.cards&&b.cards+' Karten',b.author,b.place,b.status,b.lent&&'verliehen an '+b.lent]).filter(Boolean).join(' · ');
