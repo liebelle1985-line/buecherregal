@@ -20,7 +20,7 @@ button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-co
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .tabs button[aria-pressed=true]{background:var(--acc);color:var(--on)}.exam .b,.book .e,.mag .e,.book .m,.exam .m,.mag .bo,.deck .e,.deck .m,.book .d,.mag .d,.exam .d{display:none!important}.tabs button{padding:10px 4px}@media (max-width:560px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 40%}}
 #pages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#pages img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}#pages button{padding:0;border:0}
-#view{width:100%;max-width:100%;max-height:100%;height:100%;padding:8px}#viewImg{display:block;width:100%;margin-top:8px}
+#view{width:100%;max-width:100%;max-height:100%;height:100%;padding:8px;border:0;border-radius:0}#view[open]{display:flex;flex-direction:column;gap:8px}#view .row{margin:0;flex:none;align-items:center}#view .row .s{flex:none;min-width:52px}#viewMsg{text-align:center}#viewBox{flex:1;min-height:0;overflow:auto;display:flex}#viewImg{margin:auto;width:100%;height:100%;object-fit:contain;cursor:zoom-in}#viewImg:not([src]){visibility:hidden}#viewBox.big #viewImg{height:auto;flex:none;object-fit:fill;cursor:zoom-out}
 </style>
 </head>
 <body>
@@ -66,6 +66,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </div></div>
 <div class="e" id="pages"></div>
 <div class="row e"><button id="addPage" type="button">Seite fotografieren</button><button id="pickPage" type="button">Bild auswählen</button></div>
+<div class="row e"><button id="readNouns" type="button">Nomen der Seiten als ABC-Liste</button></div>
 <input id="pageFile" type="file" accept="image/*" capture="environment" hidden><input id="pickFile" type="file" accept="image/*" multiple hidden>
 <div class="cols"><label>Titel *<input id="title" required></label>
 <label class="m">Heft / Ausgabe<input id="issue" placeholder="z. B. 12/1987"></label>
@@ -98,21 +99,23 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="row" id="contentsKeys" hidden><button id="makeKeys" type="button">Stichwörter A–Z daraus erstellen</button></div>
 <div class="row" id="contentsMove" hidden><button type="button" data-move="contents">Text zu „Stichwörter“ verschieben</button></div>
 </details>
-<details class="b long" id="keywordsBox"><summary><b>Stichwörter</b> <small id="keywordsInfo"></small></summary>
+<details class="long" id="keywordsBox"><summary><b>Stichwörter</b> <small id="keywordsInfo"></small></summary>
 <textarea id="keywords" aria-label="Stichwörter"></textarea>
-<div class="row"><button type="button" data-shoot="keywords">Seite fotografieren</button><button type="button" data-pick="keywords">Bild auswählen</button></div>
+<div class="row b"><button type="button" data-shoot="keywords">Seite fotografieren</button><button type="button" data-pick="keywords">Bild auswählen</button></div>
 <div class="row" id="keywordsKaro" hidden><button id="toKaro" type="button">Für Karoblatt speichern</button></div>
-<div class="row" id="keywordsMove" hidden><button type="button" data-move="keywords">Text zu „Inhaltsverzeichnis“ verschieben</button></div>
+<div class="row b" id="keywordsMove" hidden><button type="button" data-move="keywords">Text zu „Inhaltsverzeichnis“ verschieben</button></div>
 </details>
 <input id="ocrCam" type="file" accept="image/*" capture="environment" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
-<div class="b" id="ocrMsg" role="status"></div>
+<div id="ocrMsg" role="status"></div>
 <div class="cols"><label class="b">Verliehen an<input id="lent" placeholder="leer = nicht verliehen"></label>
 <label class="b">Liste<select id="shelf"><option value="book">Bücher</option><option value="mag">Zeitschriften</option><option value="deck">Kartendecks</option></select></label></div>
 <div id="msg" role="alert"></div>
 <div class="row"><button id="del" type="button">Löschen</button><button id="cancel" type="button">Abbrechen</button><button class="pri">Speichern</button></div>
 </form>
 </dialog>
-<dialog id="view"><div class="row"><button id="prev" type="button">Zurück</button><button id="drop" type="button">Seite löschen</button><button id="next" type="button">Weiter</button><button id="vclose" type="button">Schließen</button></div><div class="row"><button id="pageEdit" type="button">Zuschneiden / Drehen</button></div><div id="viewMsg" role="status"></div><img id="viewImg" alt="Seite"></dialog>
+<dialog id="view"><div class="row"><button id="prev" class="s" type="button" aria-label="Vorige Seite">‹</button><div id="viewMsg" role="status"></div><button id="next" class="s" type="button" aria-label="Nächste Seite">›</button><button id="vclose" class="s" type="button" aria-label="Schließen">✕</button></div>
+<div id="viewBox"><img id="viewImg" alt="Seite" title="Antippen zum Vergrößern"></div>
+<div class="row"><button id="pageEdit" type="button">Zuschneiden / Drehen</button><button id="drop" type="button">Seite löschen</button></div></dialog>
 <dialog id="renDlg">
 <strong>Namen ändern</strong>
 <label>Was<select id="renKind"><option value="genre">Genre</option><option value="place">Standort</option><option value="status">Status</option></select></label>
@@ -567,9 +570,22 @@ function showPages(){
     return btn;
   }));
 }
+/* Ganze Seite eingepasst; Antippen vergrößert an der getippten Stelle, noch einmal zeigt wieder alles */
+function zoomPage(on,e){
+  const im=$('viewImg'), box=$('viewBox'), W=im.naturalWidth, H=im.naturalHeight;
+  if(!on||!W){box.classList.remove('big');im.style.width='';return}
+  const r=im.getBoundingClientRect(), k=Math.min(r.width/W,r.height/H), fx=Math.min(1,Math.max(0,(e.clientX-r.left-(r.width-W*k)/2)/(W*k))), fy=Math.min(1,Math.max(0,(e.clientY-r.top-(r.height-H*k)/2)/(H*k))), b=box.getBoundingClientRect();
+  const w=Math.max(W*k*2.5,Math.min(W,b.width)); im.style.width=w+'px'; box.classList.add('big');
+  box.scrollLeft=fx*w-(e.clientX-b.left); box.scrollTop=fy*w*H/W-(e.clientY-b.top);
+}
+$('viewImg').onclick=e=>zoomPage(!$('viewBox').classList.contains('big'),e);
+document.addEventListener('keydown',e=>{
+  const step={ArrowLeft:-1,ArrowRight:1}[e.key]; if(!step||!$('view').open||$('cropDlg').open||pages.length<2||$('viewBox').classList.contains('big')) return;
+  e.preventDefault(); view((vi+step+pages.length)%pages.length);
+});
 async function view(i){
   vi=i; const id=pages[i];
-  $('viewImg').removeAttribute('src'); $('viewMsg').textContent='Seite '+(i+1)+' von '+pages.length;
+  zoomPage(false); $('prev').hidden=$('next').hidden=pages.length<2; $('viewImg').removeAttribute('src'); $('viewMsg').textContent='Seite '+(i+1)+' von '+pages.length;
   $('drop').textContent='Seite löschen';
   if(!$('view').open) $('view').showModal();
   try{const u=await imageUrl(id); if(pages[vi]!==id) return;
@@ -1387,22 +1403,22 @@ function dropCrumbs(l){
 const tidyLine=t=>t.replace(/^(?:[^\p{L}\p{N}„“"»«(]+\s+)+/u,'').replace(/(?:\s+[^\p{L}\p{N}]+)+$/u,'').replace(/(\p{L}[.!?]?)(?:\s+[^\p{L}\p{N}\s–-]+)+(?=\s\d+$)/u,'$1')
   .replace(/^(?=[1Il|]*[Il|])([1Il|]{2,3})(?=\.*\s)/,m=>'I'.repeat(m.length)).replace(/^(?:WI|Wl|HI|Hl)(?=\.*\s)/,'III').replace(/(?<=\s)[.,‚„‘’'·:;]+(?=\d+$)/,'').replace(/(\d)[-–—]$/,'$1').trim();
 async function readPage(worker,img,turn){
-  let c=cleanPage(img,turn); const P=pageColumns(c), lines=[]; dropBig(c,P); const raw=c; c=onlyText(c,P); if(raw!==c) raw.width=0;
+  let c=cleanPage(img,turn); const P=pageColumns(c), lines=[], plain=[]; dropBig(c,P); const raw=c; c=onlyText(c,P); if(raw!==c) raw.width=0;
   await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
   const out=[];
   for(const q of P.cols){
     const s=document.createElement('canvas'), pad=20; s.width=q.x1-q.x0+2*pad; s.height=P.y1-P.y0+2*pad; const g=s.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,s.width,s.height); g.drawImage(c,q.x0,P.y0,q.x1-q.x0,P.y1-P.y0,pad,pad,q.x1-q.x0,P.y1-P.y0);
-    const L=(await worker.recognize(s)).data.lines; await fixPages(worker,s,L); L.forEach(dropCrumbs); lines.push(...L); s.width=0; out.push(fixNumbers(joinLines(L).split('\n').map(tidyLine).filter(Boolean)).join('\n'));
+    const L=(await worker.recognize(s)).data.lines; plain.push(...L.map(l=>({x1:l.bbox.x1,y0:l.bbox.y0,y1:l.bbox.y1,words:l.words.map(v=>({text:v.text,confidence:v.confidence}))}))); await fixPages(worker,s,L); L.forEach(dropCrumbs); lines.push(...L); s.width=0; out.push(fixNumbers(joinLines(L).split('\n').map(tidyLine).filter(Boolean)).join('\n'));
   }
   c.width=0; let n=0,sum=0; for(const l of lines) for(const v of l.words) if(/[\p{L}\d]{2}/u.test(v.text)){const k=v.text.length;n+=k;sum+=k*v.confidence}
-  return {text:out.filter(Boolean).join('\n'),sure:n?sum/n:0,score:sum};
+  return {text:out.filter(Boolean).join('\n'),sure:n?sum/n:0,lines:plain};
 }
 async function pageText(worker,img){
   try{
     const turn=isSideways(img)?1:0; let r=await readPage(worker,img,turn);
     /* unsicher gelesen: vielleicht steht die Seite auf dem Kopf */
     if(r.sure<68||turn){const o=r.sure>=80?null:await readPage(worker,img,turn+2); if(o&&o.sure>r.sure) r=o}
-    return Object.assign(new String(r.text),{sure:r.sure});
+    return Object.assign(new String(r.text),{sure:r.sure,lines:r.lines});
   }finally{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''})}
 }
 async function readText(files){
@@ -1473,6 +1489,68 @@ $('makeKeys').onclick=()=>{
   $('keywords').value=m.text; $('contentsBox').open=false; $('keywordsBox').open=true; LONG.forEach(longInfo);
   ocrSay(same?'Alle Wörter stehen schon in den Stichwörtern.':m.n+(m.n===1?' Stichwort':' Stichwörter')+' ergänzt. Bitte kurz durchsehen und dann „Speichern“.');
   $('keywordsBox').scrollIntoView({block:'nearest'});
+};
+/* Nomen aus Fließtext, z. B. einer Klassenarbeit: großgeschrieben, aber nicht bloß am Satzanfang */
+const NO_NOUN=new Set(('name vorname datum klasse note punkte punktzahl aufgabe aufgaben klassenarbeit klassenarbeiten arbeit schulaufgabe lernzielkontrolle test nummer schuljahr unterschrift lehrer lehrerin erreichte erfolg gruppe ihnen ihrem ihren ihrer ihres euch euer eure deinem deinen deiner deines '+
+  /* Arbeitsanweisungen */
+  ' berechne ermitteln bestimme zeichne begründe erkläre ermittle gib löse stelle ordne nenne beschreibe vergleiche überprüfe prüfe runde schreibe setze ergänze kreuze markiere verwende vereinfache forme untersuche entscheide konstruiere skizziere notiere lies trage fülle finde erläutere formuliere übersetze unterstreiche wandle fasse miss zeige bilde wähle beantworte achte benutze beachte'.split(' ').filter(Boolean).flatMap(v=>[v,v.replace(/e?$/,'en'),v+'n',v+'t']).join(' ')).split(' '));
+function nounsOf(pagesRead){
+  const T=[], word=/^\p{Lu}\p{Ll}{2,}(?:-\p{L}\p{Ll}+)*$/u;
+  for(const lines of pagesRead){
+    let before=null;
+    lines.forEach((l,i)=>{
+      const W=l.words.map(v=>({t:v.text,c:v.confidence})).filter(v=>v.t.trim()); if(!W.length) return;
+      const wide=Math.max(...lines.map(o=>o.x1)), list=/^(?:[a-zA-Z]\)|\(?\d+[.)]|\d+|[•*–—-])$/.test(W[0].t);
+      /* neue Zeile, aber derselbe Satz? */
+      let fresh=!before||list||/[.:!?]$/.test(before.end)||before.x1<wide*.78||l.y0-before.y1>(l.y1-l.y0)*1.1; const open=fresh;
+      if(!fresh&&before.cut&&/^\p{Ll}/u.test(W[0].t)){
+        /* getrenntes Wort wieder zusammensetzen */
+        const a=T[T.length-1], m=W[0].t.match(/^(\p{Ll}+)(.*)$/u); a.t=a.t.replace(/[-¬]$/,'')+m[1]; a.c=Math.min(a.c,W[0].c); W.shift();
+        if(/[.:!?]$/.test(m[2])) fresh=true;
+      }
+      const short=open&&W.length<=6&&!/[.!?]$/.test(W[W.length-1]?.t||'');
+      let person=false; /* „Name: …“: der Name des Schülers gehört nicht in die Liste */
+      for(let j=0;j<W.length;j++){
+        if(/^(?:Vor|Nach)?name\b/i.test(W[j].t)) person=true; else if(person&&(/\d/.test(W[j].t)||/^(?:Klasse|Datum|Note|Punkte|Schuljahr|Fach)\b/i.test(W[j].t))) person=false; else if(person) continue;
+        const m=W[j].t.match(/^[^\p{L}\d]*([\p{L}\d][\p{L}\d-]*)?(.*)$/u), t=m[1]||'';
+        if(t&&/\p{L}/u.test(t)&&!/^\p{L}\)/u.test(t+m[2])) T.push({t,c:W[j].c,start:fresh,next:W[j+1]?.t||'',after:W[j+2]?.t||'',short,only:short&&W.filter(v=>/\p{L}{2}/u.test(v.t)).length===1});
+        if(/\p{L}/u.test(t)) fresh=false;
+        if(/[.!?:]["“«)]*$/.test(W[j].t)||/^\p{L}\)$/u.test(W[j].t)||/^\(?\d+[.)]$/.test(W[j].t)) fresh=!/^(?:bzw|ca|z|B|usw|Nr|S|vgl|Dr)\.$/.test(W[j].t);
+      }
+      before={end:l.words.map(v=>v.text).join('').trim(),x1:l.x1,y1:l.y1,cut:/\p{L}[-¬]$/u.test(W[W.length-1]?.t||'')};
+    });
+  }
+  const ok=v=>v.c>=65&&word.test(v.t)&&!NO_KEY.has(v.t.toLowerCase())&&!NO_NOUN.has(v.t.toLowerCase())&&/[aeiouyäöü]/i.test(v.t)&&!/(.)\1\1/i.test(v.t);
+  const inside=new Set(T.filter(v=>ok(v)&&!v.start).map(v=>v.t.toLowerCase())), found=new Map();
+  for(const v of T){
+    if(!ok(v)) continue; const k=v.t.toLowerCase();
+    if(v.start&&!inside.has(k)&&!NOUN_END.test(v.t)&&!v.only&&!(v.short&&v.next==='und'&&/^\p{Lu}/u.test(v.after))) continue;
+    if(!found.has(k)) found.set(k,{w:v.t,pages:new Set()});
+  }
+  return [...found.values()];
+}
+$('readNouns').onclick=async()=>{
+  if(!pages.length){ocrSay('Bitte zuerst eine Seite fotografieren oder auswählen.');return}
+  if(ocrBusy){ocrSay('Bitte warten, die letzte Seite wird noch gelesen.');return}
+  ocrBusy=true; const session=formSession, ids=[...pages], btn=$('readNouns'), name=btn.textContent, here=()=>session===formSession&&$('dlg').open, done=[]; let missing=0, weak=0;
+  btn.disabled=true; ocrSay('');
+  try{
+    btn.textContent='Texterkennung wird vorbereitet …'; const worker=await loadOcr();
+    for(const [i,id] of ids.entries()){
+      if(!here()) return;
+      btn.textContent='Lese Seite '+(i+1)+' von '+ids.length+' …';
+      let blob=null; try{if(await imageUrl(id)) blob=await req(imgs('readonly').get(id))}catch{}
+      if(!blob){missing++;continue}
+      const img=await createImageBitmap(blob), got=await pageText(worker,img); img.close(); done.push(got.lines); if(got.sure<72) weak++;
+    }
+    if(!here()) return;
+    const words=nounsOf(done), m=mergeKeys($('keywords').value,words), same=m.text===$('keywords').value.trim();
+    if(words.length){$('keywords').value=m.text;$('keywordsBox').open=true;longInfo('keywords')}
+    ocrSay([!words.length?(done.length?'Keine Nomen erkannt.':''):same?'Alle Nomen stehen schon in der Liste.':m.n+' Nomen ergänzt. Bitte kurz durchsehen und dann „Speichern“.',
+      weak?(weak===1?'Eine Seite war':weak+' Seiten waren')+' schlecht zu lesen. Handschrift wird meist nicht erkannt.':'', missing?(missing===1?'Eine Seite ist':missing+' Seiten sind')+' noch nicht auf diesem Gerät. Bitte erst synchronisieren.':''].filter(Boolean).join(' '));
+    $('ocrMsg').scrollIntoView({block:'nearest'});
+  }catch{if(here()){ocrSay('Texterkennung nicht möglich. Beim ersten Mal ist Internet nötig.');$('ocrMsg').scrollIntoView({block:'nearest'})}}
+  finally{ocrBusy=false;btn.disabled=false;btn.textContent=name}
 };
 /* Stichwörter als Karoblatt-Projektdatei: eine leere Seite und die ABC-Liste (Ä unter A, ß unter S).
    Überschrift bleibt leer, damit beim Anhängen die Überschrift der offenen Liste nicht wechselt. */
