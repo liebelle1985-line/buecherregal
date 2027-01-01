@@ -19,7 +19,7 @@ input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--l
 button{cursor:pointer}button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .tabs button[aria-pressed=true]{background:var(--acc);color:var(--on)}.exam .b,.book .e,.mag .e,.book .m,.exam .m,.mag .bo,.deck .e,.deck .m,.book .d,.mag .d,.exam .d{display:none!important}.tabs button{padding:10px 4px}@media (max-width:560px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 40%}}
-#pages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#pages img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:6px}#pages button{padding:0;border:0}
+#pages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#pages img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:6px}#pages button{padding:0;border:0;position:relative}#pages button[draggable]{-webkit-touch-callout:none}#pages small{position:absolute;left:4px;bottom:4px;background:#000a;color:#fff;border-radius:6px;padding:1px 7px;font-size:.75rem}#pages .front small{background:var(--acc);color:var(--on)}#pages .drop{outline:3px solid var(--acc);outline-offset:-3px}#orderRow button{padding:8px 4px}#orderRow button:disabled{opacity:.4}#pageFrontBtn[aria-pressed=true]{background:var(--acc);color:var(--on)}#pagesHint{color:var(--mut);font-size:.85rem;margin-top:4px}
 #view{width:100%;max-width:100%;max-height:100%;height:100%;padding:8px;border:0;border-radius:0}#view[open]{display:flex;flex-direction:column;gap:8px}#view .row{margin:0;flex:none;align-items:center}#view .row .s{flex:none;min-width:52px}#viewMsg{text-align:center}#viewBox{flex:1;min-height:0;overflow:auto;display:flex}#viewImg{margin:auto;width:100%;height:100%;object-fit:contain;cursor:zoom-in}#viewImg:not([src]){visibility:hidden}#viewBox.big #viewImg{height:auto;flex:none;object-fit:fill;cursor:zoom-out}
 </style>
 </head>
@@ -67,7 +67,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <input id="coverFile" type="file" accept="image/*" capture="environment" hidden><input id="coverPick" type="file" accept="image/*" hidden>
 <div class="b" id="coverMsg" role="status"></div>
 </div></div>
-<div class="e" id="pages"></div>
+<div class="e" id="pages"></div><div class="e"><div id="pagesHint" hidden>Seite antippen, um die Reihenfolge zu ändern oder das Vorschaubild zu wählen. Am PC kannst du die Seiten auch mit der Maus verschieben.</div></div>
 <div class="row e"><button id="addPage" type="button">Seite fotografieren</button><button id="pickPage" type="button">Bild auswählen</button></div>
 <div class="row e" id="nounRow"><button id="readNouns" type="button">Nomen der Seiten als ABC-Liste</button></div>
 <div class="row e" id="mergeRow" hidden><button id="mergeBtn" type="button">Mit anderen Einträgen zusammenlegen</button><button id="mergeUndo" type="button" hidden>Zusammenlegen rückgängig</button></div>
@@ -120,6 +120,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 </dialog>
 <dialog id="view"><div class="row"><button id="prev" class="s" type="button" aria-label="Vorige Seite">‹</button><div id="viewMsg" role="status"></div><button id="next" class="s" type="button" aria-label="Nächste Seite">›</button><button id="vclose" class="s" type="button" aria-label="Schließen">✕</button></div>
 <div id="viewBox"><img id="viewImg" alt="Seite" title="Antippen zum Vergrößern"></div>
+<div class="row" id="orderRow"><button id="pageUp" type="button">← Nach vorn</button><button id="pageFrontBtn" type="button"></button><button id="pageDown" type="button">Nach hinten →</button></div>
 <div class="row"><button id="pageEdit" type="button">Zuschneiden / Drehen</button><button id="drop" type="button">Seite löschen</button></div></dialog>
 <dialog id="renDlg">
 <strong>Namen ändern</strong>
@@ -245,7 +246,9 @@ function subForm(){
   $('keywordsName').textContent=s.keys||'Stichwörter'; $('keywords').placeholder=s.hint||''; $('keywords').setAttribute('aria-label',s.keys||'Stichwörter');
   if(s.keys&&!$('keywordsBox').open){$('keywordsBox').open=true;longInfo('keywords')}
 }
-let kind='book', pages=[], vi=0;
+let kind='book', pages=[], vi=0, pageFront='';
+/* Vorschaubild: ausgewählte Seite, sonst die erste */
+const frontOf=b=>b.photos?.includes(b.front)?b.front:b.photos?.[0];
 let cover='', coverAuto=false, coverFull=null, books=new Map(), editing=null, armed=false, ready=false;
 
 let all=new Map(), idb=null;
@@ -349,7 +352,7 @@ async function cropPage(t){
     await req(imgs('readwrite').put(blob,id));
     const at=pages.indexOf(t.page);
     if(t.session!==formSession||!$('dlg').open||at<0){await req(imgs('readwrite').delete(id));$('cropDlg').close();return}
-    pages[at]=id; $('cropDlg').close(); showPages(); $('msg').textContent='Seite geändert. Zum Übernehmen bitte „Speichern“.'; if($('view').open) view(at);
+    pages[at]=id; if(pageFront===t.page) pageFront=id; $('cropDlg').close(); showPages(); $('msg').textContent='Seite geändert. Zum Übernehmen bitte „Speichern“.'; if($('view').open) view(at);
     if(![...all.values()].some(b=>b.photos?.includes(t.page))) req(imgs('readwrite').delete(t.page)).catch(()=>{});
   }catch{$('cropHint').textContent='Das hat nicht geklappt. Bitte noch einmal versuchen.'}
   finally{$('cropOk').disabled=false}
@@ -502,7 +505,7 @@ function render(){
   $('list').replaceChildren(...rows.map(([id,b])=>{
     let pic=document.createElement(isPic(b.cover)?'img':'i'), box=document.createElement('span');
     if(isPic(b.cover)){pic.src=b.cover;pic.alt=''}
-    if(kind==='exam'){pic.className='page'; if(b.photos?.[0]) pic=pagePic(b.photos[0],pic)}
+    if(kind==='exam'){pic.className='page'; if(b.photos?.[0]) pic=pagePic(frontOf(b),pic)}
     const li=document.createElement('li'), btn=document.createElement('button'), t=document.createElement('b'), m=document.createElement('small');
     btn.type='button'; t.textContent=b.title;
     m.textContent=(kind==='exam'?[subPick==='all'&&SUBS[subOf(b)].one,b.topic,b.klasse&&'Klasse '+b.klasse,b.year,b.grade&&'Note '+b.grade,(b.photos?.length||!subOf(b))&&(b.photos||[]).length+' S.']:[b.issue&&'Heft '+b.issue,b.cards&&b.cards+' Karten',b.author,b.place,b.status,b.lent&&'verliehen an '+b.lent]).filter(Boolean).join(' · ');
@@ -527,7 +530,7 @@ function openForm(id,values){
   const b=values||books.get(id)||{status:kind==='deck'?'':baseStatus('Ungelesen')};
   FIELDS.forEach(k=>{if(!NEW[k])$(k).value=b[k]||''});
   fillPick('status',statuses(),b.status); fillUsed('genre','genre',b.genre); fillUsed('place','place',b.place);
-  pages=[...(b.photos||[])]; showPages();
+  pages=[...(b.photos||[])]; pageFront=b.front||''; showPages();
   setCover(b.cover); $('coverMsg').textContent='';
   $('sub').value=kind==='exam'?(id||values?subOf(b):SUBS[subPick]?subPick:''):'';
   $('head').textContent=(id?'Bearbeiten: ':'Neu: ')+LISTS[kind].one; $('shelf').value=b.type&&b.type!=='exam'?b.type:kind==='exam'?'book':kind;
@@ -542,7 +545,7 @@ function openForm(id,values){
 }
 /* Verlassen des Formulars: bei Änderungen erst fragen */
 let formStart='', askThen=null;
-const formState=()=>JSON.stringify([FIELDS.map(k=>$(k).value),Object.values(NEW).map(([i])=>$(i).value),cover,pages,$('shelf').value]);
+const formState=()=>JSON.stringify([FIELDS.map(k=>$(k).value),Object.values(NEW).map(([i])=>$(i).value),cover,pages,pages.includes(pageFront)?pageFront:'',$('shelf').value]);
 function leaveForm(then){
   if(formState()===formStart){then();return}
   askThen=then; if(!$('askDlg').open) $('askDlg').showModal();
@@ -584,7 +587,7 @@ function record(){
   const b={added:books.get(editing)?.added||Date.now(),type:kind==='exam'?kind:$('shelf').value};
   FIELDS.forEach(k=>b[k]=NEW[k]?picked(k):$(k).value.trim());
   if($('status').value==='__new'&&!b.status) b.status=baseStatus('Ungelesen');
-  if(kind==='exam') b.photos=[...pages]; else b.cover=cover;
+  if(kind==='exam'){b.photos=[...pages];b.front=pages.includes(pageFront)?pageFront:''} else b.cover=cover;
   return b;
 }
 $('form').onsubmit=async e=>{e.preventDefault();if(await saveForm())$('dlg').close()};
@@ -643,11 +646,35 @@ async function imageUrl(id){
   }
   return blob?URL.createObjectURL(blob):'';
 }
+let pageDrag='';
+const showDrop=b=>{for(const x of $('pages').children)x.classList.toggle('drop',x===b)};
+function movePage(from,to){
+  if(from<0||to<0||to>=pages.length||from===to) return false;
+  /* ohne eigene Wahl ist immer die erste Seite die Vorschau */
+  const next=[...pages]; next.splice(to,0,...next.splice(from,1)); pages=next; showPages(); $('msg').textContent='Reihenfolge geändert. Zum Übernehmen bitte „Speichern“.'; return true;
+}
+$('pageUp').onclick=()=>{if(movePage(vi,vi-1))view(vi-1)};
+$('pageDown').onclick=()=>{if(movePage(vi,vi+1))view(vi+1)};
+$('pageFrontBtn').onclick=()=>{pageFront=pages[vi];showPages();showOrder();$('msg').textContent='Vorschaubild gewählt. Zum Übernehmen bitte „Speichern“.'};
+function showOrder(){
+  const on=pages[vi]===frontOf({photos:pages,front:pageFront}); $('orderRow').hidden=pages.length<2; $('pageUp').disabled=vi<1; $('pageDown').disabled=vi>pages.length-2;
+  $('pageFrontBtn').textContent=on?'★ Vorschaubild':'☆ Als Vorschau'; $('pageFrontBtn').setAttribute('aria-pressed',on);
+}
 function showPages(){
+  $('pagesHint').hidden=pages.length<2;
   const shown=pages;
   $('pages').replaceChildren(...shown.map((id,i)=>{
     const btn=document.createElement('button'), im=document.createElement('img');
     btn.type='button'; im.alt='Seite '+(i+1); btn.append(im); btn.onclick=()=>view(i);
+    if(shown.length>1){
+      const no=document.createElement('small'), first=id===frontOf({photos:shown,front:pageFront}); no.textContent=(i+1)+(first?' · Vorschau':''); btn.classList.toggle('front',first); btn.append(no);
+      /* mit der Maus (oder langem Drücken) an eine andere Stelle ziehen */
+      btn.draggable=true; im.draggable=false;
+      btn.ondragstart=e=>{pageDrag=id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','Seite '+(i+1))};
+      btn.ondragend=()=>{pageDrag='';showDrop()};
+      btn.ondragover=e=>{if(pageDrag){e.preventDefault();showDrop(btn)}}; btn.ondragleave=()=>showDrop();
+      btn.ondrop=e=>{if(!pageDrag)return;e.preventDefault();movePage(pages.indexOf(pageDrag),pages.indexOf(id));pageDrag=''};
+    }
     imageUrl(id).then(u=>{if(u)im.src=u}).catch(()=>{});
     return btn;
   }));
@@ -668,7 +695,7 @@ document.addEventListener('keydown',e=>{
 async function view(i){
   vi=i; const id=pages[i];
   zoomPage(false); $('prev').hidden=$('next').hidden=pages.length<2; $('viewImg').removeAttribute('src'); $('viewMsg').textContent='Seite '+(i+1)+' von '+pages.length;
-  $('drop').textContent='Seite löschen';
+  $('drop').textContent='Seite löschen'; showOrder();
   if(!$('view').open) $('view').showModal();
   try{const u=await imageUrl(id); if(pages[vi]!==id) return;
     if(u) $('viewImg').src=u; else $('viewMsg').textContent+=' – Bild liegt in Drive, bitte erst synchronisieren.';
@@ -690,7 +717,7 @@ function mergeRows(){
   const list=[...books].filter(([id,b])=>id!==editing&&subOf(b)===me&&(mergePick.has(id)||!q||(b.title+' '+(b.topic||'')).toLowerCase().includes(q))).sort(([,a],[,b])=>near(a)-near(b)||String(a.title).localeCompare(String(b.title),'de')||(a.added||0)-(b.added||0));
   $('mergeList').replaceChildren(...list.map(([id,b])=>{
     const li=document.createElement('li'), l=document.createElement('label'), c=document.createElement('input'), t=document.createElement('span'), m=document.createElement('small'), n=(b.photos||[]).length;
-    let pic=document.createElement('i'); pic.className='page'; if(n) pic=pagePic(b.photos[0],pic);
+    let pic=document.createElement('i'); pic.className='page'; if(n) pic=pagePic(frontOf(b),pic);
     c.type='checkbox'; c.checked=mergePick.has(id); c.onchange=()=>{c.checked?mergePick.add(id):mergePick.delete(id);mergeCount()};
     t.textContent=b.title; m.textContent=[b.topic,dayOf(b),n+' S.'].filter(Boolean).join(' · '); t.append(m); l.append(c,pic,t); li.append(l); return li;
   }));
