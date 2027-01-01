@@ -70,6 +70,7 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <div class="e" id="pages"></div>
 <div class="row e"><button id="addPage" type="button">Seite fotografieren</button><button id="pickPage" type="button">Bild auswählen</button></div>
 <div class="row e" id="nounRow"><button id="readNouns" type="button">Nomen der Seiten als ABC-Liste</button></div>
+<div class="row e" id="mergeRow" hidden><button id="mergeBtn" type="button">Mit anderen Einträgen zusammenlegen</button><button id="mergeUndo" type="button" hidden>Zusammenlegen rückgängig</button></div>
 <input id="pageFile" type="file" accept="image/*" capture="environment" hidden><input id="pickFile" type="file" accept="image/*" multiple hidden>
 <div class="cols"><label>Titel *<input id="title" required></label>
 <label class="m">Heft / Ausgabe<input id="issue" placeholder="z. B. 12/1987"></label>
@@ -158,6 +159,14 @@ dialog label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}dia
 <ul id="manyRows"></ul></div>
 <div id="manyMsg" role="status" style="margin-top:8px"></div>
 <div class="row"><button id="manyNo" type="button">Abbrechen</button><button id="manyGo" class="pri" type="button">Senden</button></div>
+</dialog>
+<dialog id="mergeDlg">
+<style>#mergeList{list-style:none;margin:10px 0 0;padding:0;max-height:48vh;overflow:auto}#mergeList label{display:flex;align-items:center;gap:10px;margin:0 0 6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:1rem;cursor:pointer}#mergeList label>*{width:auto;margin:0}#mergeList input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--acc)}#mergeList .page{width:56px;height:56px;object-fit:contain;flex:none;border-radius:4px}#mergeList i.page{background:var(--line)}#mergeList span{flex:1;min-width:0;overflow-wrap:anywhere}#mergeList small{display:block;color:var(--mut)}</style>
+<strong id="mergeHead"></strong>
+<div style="margin-top:6px;font-size:.9rem;color:var(--mut)">Die Seiten der angehakten Einträge kommen hier dazu. Titel und Angaben dieses Eintrags bleiben, die anderen Einträge verschwinden aus der Liste.</div>
+<input id="mergeQ" type="search" placeholder="Titel oder Thema suchen" aria-label="Einträge suchen" style="width:100%;margin-top:10px">
+<ul id="mergeList"></ul><div id="mergeMsg" role="status"></div>
+<div class="row"><button id="mergeNo" type="button">Abbrechen</button><button id="mergeOk" class="pri" type="button" disabled>Zusammenlegen</button></div>
 </dialog>
 <dialog id="keyDlg">
 <strong>Klappentexte einrichten</strong>
@@ -526,7 +535,7 @@ function openForm(id,values){
   const at=shownIds.indexOf(id);
   $('prevBook').hidden=$('nextBook').hidden=!id; $('prevBook').disabled=at<1; $('nextBook').disabled=at<0||at>shownIds.length-2;
   $('noblurbBox').checked=!!$('noblurb').value;
-  subForm(); LONG.forEach(longInfo);
+  subForm(); mergeOld=null; $('mergeUndo').hidden=true; $('mergeRow').hidden=!id; LONG.forEach(longInfo);
   formStart=formState();
   if(!$('dlg').open) $('dlg').showModal();
   $('dlg').scrollTop=0;
@@ -671,6 +680,59 @@ $('vclose').onclick=()=>$('view').close();
 $('drop').onclick=()=>{
   if($('drop').textContent!=='Wirklich löschen?'){$('drop').textContent='Wirklich löschen?';return}
   pages.splice(vi,1); $('view').close(); showPages(); $('msg').textContent='Zum Übernehmen bitte „Speichern“.';
+};
+/* Einträge zusammenlegen: das offene Formular ist das Ziel */
+let mergePick=new Set(), mergeOld=null;
+const dayOf=b=>b.date?b.date.split('-').reverse().join('.'):b.added?new Date(b.added).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+function mergeRows(){
+  const q=$('mergeQ').value.trim().toLowerCase(), me=$('sub').value, words=t=>String(t||'').toLowerCase().match(/\p{L}{4,}/gu)||[], mine=new Set([...words($('title').value),...words($('topic').value)].filter(w=>w!=='kawa'));
+  const near=b=>[...words(b.title),...words(b.topic)].some(w=>mine.has(w))?0:1;
+  const list=[...books].filter(([id,b])=>id!==editing&&subOf(b)===me&&(mergePick.has(id)||!q||(b.title+' '+(b.topic||'')).toLowerCase().includes(q))).sort(([,a],[,b])=>near(a)-near(b)||String(a.title).localeCompare(String(b.title),'de')||(a.added||0)-(b.added||0));
+  $('mergeList').replaceChildren(...list.map(([id,b])=>{
+    const li=document.createElement('li'), l=document.createElement('label'), c=document.createElement('input'), t=document.createElement('span'), m=document.createElement('small'), n=(b.photos||[]).length;
+    let pic=document.createElement('i'); pic.className='page'; if(n) pic=pagePic(b.photos[0],pic);
+    c.type='checkbox'; c.checked=mergePick.has(id); c.onchange=()=>{c.checked?mergePick.add(id):mergePick.delete(id);mergeCount()};
+    t.textContent=b.title; m.textContent=[b.topic,dayOf(b),n+' S.'].filter(Boolean).join(' · '); t.append(m); l.append(c,pic,t); li.append(l); return li;
+  }));
+  $('mergeMsg').textContent=list.length?'':q?'Kein Treffer.':'Es gibt hier keinen weiteren Eintrag.'; mergeCount();
+}
+function mergeCount(){const n=mergePick.size;$('mergeOk').disabled=!n;$('mergeOk').textContent=n?n+(n===1?' Eintrag':' Einträge')+' dazulegen':'Zusammenlegen'}
+$('mergeBtn').onclick=()=>{
+  if(!$('title').value.trim()){$('msg').textContent='Bitte zuerst einen Titel eingeben.';$('title').focus();return}
+  mergePick=new Set(); $('mergeQ').value=''; $('mergeHead').textContent='Zu „'+$('title').value.trim()+'“ dazulegen'; mergeRows(); $('mergeDlg').showModal();
+};
+$('mergeQ').addEventListener('input',mergeRows); $('mergeNo').onclick=()=>$('mergeDlg').close();
+/* mehrere Einträge in einem Zug speichern, damit nie nur die Hälfte ankommt */
+async function storeAll(entries){
+  const before=entries.map(([id])=>[id,all.get(id)]); for(const [id,b] of entries) all.set(id,b);
+  try{await persist()}catch(e){for(const [id,b] of before) b?all.set(id,b):all.delete(id);throw e}
+  visible(); render(); scheduleSync();
+}
+function mergedEntry(b,others){
+  const out={...b,photos:[...b.photos]}, notes=[], lines=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  for(const o of others){
+    for(const p of o.photos||[]) if(!out.photos.includes(p)) out.photos.push(p);
+    const extra=[];
+    for(const [k,name] of [['topic','Thema'],['klasse','Klasse'],['year','Schuljahr'],['date','Datum'],['grade','Note']]){if(!o[k])continue; if(!out[k])out[k]=o[k]; else if(out[k]!==o[k]&&k!=='date')extra.push(name+' '+o[k])}
+    const mineL=lines(out.keywords), have=new Set(mineL.map(x=>x.toLowerCase())), add=lines(o.keywords).filter(x=>!have.has(x.toLowerCase()));
+    if(add.length){const abc=mineL.every((x,i)=>!i||byAbc(mineL[i-1],x)<=0), all_=[...mineL,...add]; out.keywords=(abc?all_.sort(byAbc):all_).join('\n')}
+    if(o.contents) out.contents=[out.contents,o.contents].filter(Boolean).join('\n\n');
+    notes.push('Dazugelegt: '+[o.title,dayOf(o),...extra].filter(Boolean).join(', ')+(o.note?'\n'+o.note:''));
+  }
+  out.note=[out.note,...notes].filter(Boolean).join('\n\n'); return out;
+}
+$('mergeOk').onclick=async()=>{
+  const ids=[...mergePick].filter(id=>all.has(id)&&!all.get(id).deleted&&id!==editing).sort((a,b)=>(all.get(a).added||0)-(all.get(b).added||0)), id=editing; if(!ids.length||!id) return;
+  $('mergeOk').disabled=true; const now=Date.now(), old=[id,...ids].map(i=>[i,all.get(i)]);
+  /* die Bilder gehören jetzt zum Ziel: im gelöschten Eintrag keine Bilder nennen, sonst würden sie auch in Drive gelöscht */
+  try{await storeAll([[id,{...mergedEntry(record(),ids.map(i=>all.get(i))),updated:now}],...ids.map(i=>[i,{deleted:true,type:'exam',photos:[],updated:now}])])}
+  catch{$('mergeMsg').textContent='Das hat nicht geklappt. Bitte noch einmal versuchen.';mergeCount();return}
+  $('mergeDlg').close(); openForm(id); mergeOld={id,old}; $('mergeUndo').hidden=false; $('msg').textContent='Zusammengelegt und gespeichert.'; $('mergeUndo').scrollIntoView({block:'nearest'});
+};
+$('mergeUndo').onclick=async()=>{
+  const m=mergeOld; if(!m||m.id!==editing) return; const now=Date.now();
+  try{await storeAll(m.old.map(([i,b])=>[i,{...b,updated:now}]))}catch{$('msg').textContent='Rückgängig hat nicht geklappt.';return}
+  openForm(m.id); $('msg').textContent='Die Einträge sind wieder getrennt.';
 };
 async function addPhoto(file){
   const id=newId(), blob=await shrink(file,2000); await req(imgs('readwrite').put(blob,id)); pages.push(id); return id;
@@ -1175,7 +1237,7 @@ async function poll(){
   if(!online()){setReceiving(false);
     const t='Empfang beendet, weil die Google-Anmeldung nach etwa einer Stunde abläuft. Bitte „Empfang am PC starten“ erneut anklicken. Schon gesendete Fotos kommen dann an.';
     $('recv').textContent='Empfang abgelaufen – neu starten'; say(t); if($('dlg').open) $('msg').textContent=t; return}
-  if($('view').open||$('cropDlg').open) return;
+  if($('view').open||$('cropDlg').open||$('mergeDlg').open) return;
   polling=true;
   try{
     for(const f of await list("name contains 'inbox-'")){
